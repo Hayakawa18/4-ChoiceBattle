@@ -368,6 +368,85 @@
         .pulse-glow {
             animation: pulseGlow 2.2s ease-in-out infinite;
         }
+
+        /* BGMプレイヤー：再生中波形バーアニメーション */
+        .bgm-eq {
+            display: inline-flex;
+            align-items: flex-end;
+            gap: 2px;
+            height: 12px;
+            width: 14px;
+            flex-shrink: 0;
+        }
+
+        .bgm-eq span {
+            display: block;
+            width: 2.5px;
+            height: 4px;
+            border-radius: 999px;
+            background: rgba(103, 232, 249, 0.55);
+            transition: height 0.2s ease, background 0.2s ease;
+        }
+
+        .bgm-eq.is-playing span {
+            background: #67e8f9;
+            box-shadow: 0 0 8px rgba(103, 232, 249, 0.75);
+            animation: eqBounce 0.9s ease-in-out infinite alternate;
+        }
+
+        .bgm-eq.is-playing span:nth-child(1) { animation-delay: 0s; animation-duration: 0.68s; }
+        .bgm-eq.is-playing span:nth-child(2) { animation-delay: 0.2s; animation-duration: 0.52s; }
+        .bgm-eq.is-playing span:nth-child(3) { animation-delay: 0.1s; animation-duration: 0.76s; }
+
+        @keyframes eqBounce {
+            0% { height: 3px; }
+            100% { height: 12px; }
+        }
+
+        /* リキッドグラス風カスタムレンジスライダー（BGM音量用） */
+        .glass-range {
+            -webkit-appearance: none;
+            appearance: none;
+            background: rgba(255, 255, 255, 0.14);
+            height: 5px;
+            border-radius: 999px;
+            outline: none;
+            cursor: pointer;
+            box-shadow: inset 0 1px 2px rgba(0, 0, 0, 0.35);
+        }
+
+        .glass-range::-webkit-slider-thumb {
+            -webkit-appearance: none;
+            appearance: none;
+            width: 14px;
+            height: 14px;
+            border-radius: 50%;
+            background: linear-gradient(145deg, #ffffff 0%, #a5f3fc 100%);
+            border: 1px solid rgba(255, 255, 255, 0.85);
+            box-shadow:
+                0 0 10px rgba(103, 232, 249, 0.7),
+                0 2px 6px rgba(0, 0, 0, 0.4);
+            transition: transform 0.15s ease, box-shadow 0.15s ease;
+        }
+
+        .glass-range::-webkit-slider-thumb:hover {
+            transform: scale(1.18);
+            box-shadow:
+                0 0 14px rgba(103, 232, 249, 0.95),
+                0 2px 8px rgba(0, 0, 0, 0.45);
+        }
+
+        .glass-range::-moz-range-thumb {
+            width: 14px;
+            height: 14px;
+            border-radius: 50%;
+            background: linear-gradient(145deg, #ffffff 0%, #a5f3fc 100%);
+            border: 1px solid rgba(255, 255, 255, 0.85);
+            box-shadow:
+                0 0 10px rgba(103, 232, 249, 0.7),
+                0 2px 6px rgba(0, 0, 0, 0.4);
+            transition: transform 0.15s ease;
+        }
     </style>
 </head>
 <body class="flex flex-col items-center justify-center p-4 sm:p-6">
@@ -382,7 +461,7 @@
     <!-- メインコンテナ -->
     <main class="w-full max-w-md mx-auto flex flex-col gap-4 sm:gap-5 relative z-10">
 
-        <!-- トップヘッダー：タイトル・モード切替・サウンド＆リセット -->
+        <!-- トップヘッダー：タイトル・モード切替・SEサウンド＆リセット -->
         <header class="flex flex-wrap items-center justify-between gap-2 px-1">
             <!-- タイトル -->
             <div class="flex items-center gap-2">
@@ -390,10 +469,10 @@
                 <h1 class="text-sm font-semibold tracking-[0.18em] text-white/90 uppercase">Intuition</h1>
             </div>
 
-            <!-- サウンド＆リセットボタン -->
+            <!-- SE（効果音）＆リセットボタン -->
             <div class="flex items-center gap-1.5 sm:order-3">
-                <button id="btn-sound" title="効果音のオン/オフ" aria-label="効果音の切り替え"
-                    class="glass-action-btn w-9 h-9 rounded-full flex items-center justify-center text-white/80 hover:text-white">
+                <button id="btn-sound" title="SE（効果音）のオン/オフ" aria-label="SE（効果音）の切り替え"
+                    class="glass-action-btn h-9 px-2.5 rounded-full flex items-center justify-center gap-1 text-white/80 hover:text-white">
                     <!-- Sound ON SVG -->
                     <svg id="icon-sound-on" class="w-4 h-4" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="1.8">
                         <path stroke-linecap="round" stroke-linejoin="round" d="M15.536 8.464a5 5 0 010 7.072m2.828-9.9a9 9 0 010 12.728M5.586 15H4a1 1 0 01-1-1v-4a1 1 0 011-1h1.586l4.707-4.707C10.923 3.663 12 4.109 12 5v14c0 .891-1.077 1.337-1.707.707L5.586 15z" />
@@ -403,6 +482,7 @@
                         <path stroke-linecap="round" stroke-linejoin="round" d="M5.586 15H4a1 1 0 01-1-1v-4a1 1 0 011-1h1.586l4.707-4.707C10.923 3.663 12 4.109 12 5v14c0 .891-1.077 1.337-1.707.707L5.586 15z" />
                         <path stroke-linecap="round" stroke-linejoin="round" d="M17 14l2-2m0 0l2-2m-2 2l-2-2m2 2l2 2" />
                     </svg>
+                    <span class="text-[10px] font-semibold tracking-wider">SE</span>
                 </button>
                 <button id="btn-reset" title="記録をリセット" aria-label="記録をリセット"
                     class="glass-action-btn w-9 h-9 rounded-full flex items-center justify-center text-white/80 hover:text-white">
@@ -668,6 +748,67 @@
         <!-- マルチ対戦モード：プレイ画面               -->
         <!-- ========================================== -->
         <section id="battle-play" class="liquid-glass rounded-[32px] p-5 sm:p-6 flex-col gap-4 hidden fade-slide-in">
+
+            <!-- BGMミニコントロールバー（リキッドグラス質感） -->
+            <div id="bgm-bar" class="liquid-glass-subtle rounded-2xl px-3 py-2.5 flex flex-col gap-2">
+                <!-- 上段：再生インジケーター・曲名・シャッフル・ミュート -->
+                <div class="flex items-center justify-between gap-2">
+                    <div class="flex items-center gap-2 min-w-0">
+                        <div id="bgm-eq" class="bgm-eq" aria-hidden="true">
+                            <span></span><span></span><span></span>
+                        </div>
+                        <span id="bgm-track-title" class="text-[11px] font-medium text-cyan-100/90 truncate tracking-wide">
+                            BGM 待機中...
+                        </span>
+                    </div>
+
+                    <div class="flex items-center gap-1.5 shrink-0">
+                        <!-- 自動再生ブロック時のワンタップ再生ボタン -->
+                        <button id="btn-bgm-resume" class="hidden glass-action-btn px-2.5 py-1 rounded-full text-[10px] font-semibold text-emerald-200 border-emerald-400/40 bg-emerald-500/20 flex items-center gap-1 whitespace-nowrap">
+                            <svg class="w-3 h-3" fill="currentColor" viewBox="0 0 24 24">
+                                <path d="M8 5v14l11-7z"/>
+                            </svg>
+                            <span>BGM再生</span>
+                        </button>
+
+                        <!-- シャッフル（ランダム曲切替）ボタン -->
+                        <button id="btn-bgm-shuffle" title="別のランダムな曲へ切替" aria-label="別のランダムな曲へ切替"
+                            class="glass-action-btn w-7 h-7 rounded-full flex items-center justify-center text-white/80 hover:text-cyan-200">
+                            <svg class="w-3.5 h-3.5" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2">
+                                <path stroke-linecap="round" stroke-linejoin="round" d="M16 3h5v5M4 20L21 3M21 16v5h-5M15 15l6 6M4 4l5 5" />
+                            </svg>
+                        </button>
+
+                        <!-- BGMミュート切替ボタン -->
+                        <button id="btn-bgm-mute" title="BGMのミュート切替" aria-label="BGMのミュート切替"
+                            class="glass-action-btn w-7 h-7 rounded-full flex items-center justify-center text-white/80 hover:text-white">
+                            <!-- BGM ON SVG -->
+                            <svg id="icon-bgm-on" class="w-3.5 h-3.5" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2">
+                                <path stroke-linecap="round" stroke-linejoin="round" d="M9 19V6l12-3v13M9 19c0 1.105-1.343 2-3 2s-3-.895-3-2 1.343-2 3-2 3 .895 3 2zm12-3c0 1.105-1.343 2-3 2s-3-.895-3-2 1.343-2 3-2 3 .895 3 2zM9 10l12-3" />
+                            </svg>
+                            <!-- BGM OFF SVG -->
+                            <svg id="icon-bgm-off" class="w-3.5 h-3.5 hidden text-white/40" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2">
+                                <path stroke-linecap="round" stroke-linejoin="round" d="M5.586 15H4a1 1 0 01-1-1v-4a1 1 0 011-1h1.586l4.707-4.707C10.923 3.663 12 4.109 12 5v14c0 .891-1.077 1.337-1.707.707L5.586 15z" />
+                                <path stroke-linecap="round" stroke-linejoin="round" d="M17 14l2-2m0 0l2-2m-2 2l-2-2m2 2l2 2" />
+                            </svg>
+                        </button>
+                    </div>
+                </div>
+
+                <!-- 下段：音量スライダー＆％表示 -->
+                <div class="flex items-center gap-2.5">
+                    <span class="text-[10px] font-medium text-white/45 tracking-wider uppercase shrink-0">VOL</span>
+                    <input id="bgm-volume-slider" type="range" min="0" max="100" value="45" aria-label="BGM音量"
+                        class="glass-range flex-1 min-w-0">
+                    <span id="bgm-volume-label" class="text-[10px] font-medium text-white/65 tabular-nums w-8 text-right shrink-0">45%</span>
+                </div>
+
+                <!-- 音声ファイル未配置時の控えめな案内メッセージ -->
+                <p id="bgm-error-note" class="hidden text-[10px] text-amber-200/80 leading-snug pt-0.5">
+                    音声ファイル(bgm1.mp3〜bgm5.mp3)を同じフォルダに配置してください
+                </p>
+            </div>
+
             <!-- プレイヤーカード一覧（2〜5人動的グリッド） -->
             <div id="battle-players-grid" class="grid grid-cols-2 gap-2.5">
                 <!-- JSで動的に生成 -->
@@ -789,8 +930,23 @@
     </main>
 
     <script>
+        // ==========================================
+        // 対戦画面用BGM設定（HTMLと同じフォルダに配置）
+        // ※ファイル名やフォルダを変更する場合は src を書き換えてください
+        // ==========================================
+        const BGM_TRACKS = [
+            { src: './bgm1.mp3', label: 'BGM 01 — Neon Velocity' },
+            { src: './bgm2.mp3', label: 'BGM 02 — Crimson Orchestra' },
+            { src: './bgm3.mp3', label: 'BGM 03 — Silver Cascade' },
+            { src: './bgm4.mp3', label: 'BGM 04 — Cyber Paradox' },
+            { src: './bgm5.mp3', label: 'BGM 05 — Final Horizon' }
+        ];
+
+        const STORAGE_BGM_VOL_KEY = 'intuition_bgm_volume';
+        const STORAGE_BGM_MUTE_KEY = 'intuition_bgm_muted';
+
         /**
-         * Web Audio API を用いたガラス風の控えめな効果音ジェネレーター
+         * Web Audio API を用いたガラス風の控えめな効果音（SE）ジェネレーター
          */
         class SoundEngine {
             constructor() {
@@ -857,6 +1013,268 @@
                 notes.forEach((n, i) => {
                     this.playTone(n, 0.38, 'sine', 0.08, i * 0.085);
                 });
+            }
+        }
+
+        /**
+         * 対戦画面用BGMプレイヤー（フェードイン/アウト・ランダム連続再生・エラー時フォールバック対応）
+         */
+        class BgmPlayer {
+            constructor(tracks) {
+                this.tracks = tracks;
+                this.audio = new Audio();
+                this.audio.preload = 'auto';
+                this.audio.loop = false;
+
+                // 保存された音量・ミュート状態の復元（初期値: 45%, ミュートOFF）
+                const savedVol = parseFloat(localStorage.getItem(STORAGE_BGM_VOL_KEY));
+                this.volume = Number.isFinite(savedVol) ? Math.min(1, Math.max(0, savedVol)) : 0.45;
+                this.muted = localStorage.getItem(STORAGE_BGM_MUTE_KEY) === 'true';
+
+                this.currentIndex = -1;
+                this.isActive = false;       // 対戦プレイ中フラグ
+                this.isBlocked = false;      // 自動再生ブロック状態
+                this.isUnlocked = false;
+                this.fadeTimer = null;
+                this.failedIndices = new Set();
+
+                // 1曲終了したら直前と被らない別の曲をランダム再生
+                this.audio.addEventListener('ended', () => {
+                    if (this.isActive) {
+                        this.playRandomNext();
+                    }
+                });
+
+                // 読み込みエラー時の安全なフォールバック
+                this.audio.addEventListener('error', () => {
+                    if (!this.isActive || this.currentIndex < 0) return;
+                    this.failedIndices.add(this.currentIndex);
+                    const nextIdx = this.pickRandomIndex(this.currentIndex, true);
+                    if (nextIdx !== -1) {
+                        this.playTrack(nextIdx, false);
+                    } else {
+                        // 全曲読み込み不可の場合、ゲーム進行に影響させず控えめに案内表示
+                        this.isBlocked = false;
+                        this.updateUI(true);
+                    }
+                });
+
+                this.audio.addEventListener('playing', () => {
+                    this.isBlocked = false;
+                    this.updateUI(false);
+                });
+
+                this.audio.addEventListener('pause', () => {
+                    this.updateUI(this.failedIndices.size >= this.tracks.length);
+                });
+            }
+
+            // ユーザー操作時にAudio要素を事前アンロック（自動再生制限対策）
+            unlock() {
+                if (this.isUnlocked) return;
+                this.isUnlocked = true;
+                try {
+                    const prevVol = this.audio.volume;
+                    this.audio.volume = 0;
+                    const p = this.audio.play();
+                    if (p && typeof p.then === 'function') {
+                        p.then(() => {
+                            if (!this.isActive) {
+                                this.audio.pause();
+                                this.audio.currentTime = 0;
+                            }
+                            this.audio.volume = prevVol;
+                        }).catch(() => {
+                            this.audio.volume = prevVol;
+                        });
+                    }
+                } catch (e) {}
+            }
+
+            // 失敗済みや直前の曲を避けてランダムなトラック番号を選択
+            pickRandomIndex(excludeIndex = -1, skipFailed = true) {
+                const candidates = [];
+                for (let i = 0; i < this.tracks.length; i++) {
+                    if (skipFailed && this.failedIndices.has(i)) continue;
+                    if (i === excludeIndex) continue;
+                    candidates.push(i);
+                }
+                if (candidates.length === 0 && excludeIndex !== -1 && (!skipFailed || !this.failedIndices.has(excludeIndex))) {
+                    return excludeIndex;
+                }
+                if (candidates.length === 0) return -1;
+                return candidates[Math.floor(Math.random() * candidates.length)];
+            }
+
+            clearFade() {
+                if (this.fadeTimer) {
+                    clearInterval(this.fadeTimer);
+                    this.fadeTimer = null;
+                }
+            }
+
+            getTargetVolume() {
+                return this.muted ? 0 : this.volume;
+            }
+
+            fadeTo(targetVol, durationMs = 450, onComplete = null) {
+                this.clearFade();
+                const startVol = this.audio.volume;
+                const steps = Math.max(1, Math.round(durationMs / 25));
+                let step = 0;
+
+                this.fadeTimer = setInterval(() => {
+                    step += 1;
+                    const ratio = Math.min(1, step / steps);
+                    const nextVol = startVol + (targetVol - startVol) * ratio;
+                    this.audio.volume = Math.min(1, Math.max(0, nextVol));
+                    if (step >= steps) {
+                        this.clearFade();
+                        if (onComplete) onComplete();
+                    }
+                }, 25);
+            }
+
+            // 対戦開始時に指定トラック（またはランダム）でフェードイン再生
+            startForBattle(trackIndex = null) {
+                this.isActive = true;
+                this.failedIndices.clear();
+                let idx = (typeof trackIndex === 'number' && trackIndex >= 0 && trackIndex < this.tracks.length)
+                    ? trackIndex
+                    : this.pickRandomIndex(-1, false);
+                if (idx === -1) idx = 0;
+                this.playTrack(idx, true);
+            }
+
+            playTrack(index, withFadeIn = true) {
+                if (index < 0 || index >= this.tracks.length) return;
+                this.currentIndex = index;
+                const track = this.tracks[index];
+                this.clearFade();
+
+                this.audio.src = track.src;
+                this.audio.currentTime = 0;
+                this.audio.volume = withFadeIn ? 0 : this.getTargetVolume();
+
+                this.updateUI(false);
+
+                const playPromise = this.audio.play();
+                if (playPromise && typeof playPromise.then === 'function') {
+                    playPromise.then(() => {
+                        this.isBlocked = false;
+                        if (withFadeIn) {
+                            this.fadeTo(this.getTargetVolume(), 600);
+                        } else {
+                            this.audio.volume = this.getTargetVolume();
+                        }
+                        this.updateUI(false);
+                    }).catch((err) => {
+                        if (err && err.name === 'NotAllowedError') {
+                            // ブラウザの自動再生制限に引っかかった場合はワンタップ再生ボタンを表示
+                            this.isBlocked = true;
+                            this.updateUI(false);
+                        }
+                    });
+                }
+            }
+
+            // 手動または曲終了時のランダム切替
+            playRandomNext() {
+                if (!this.isActive) return;
+                const nextIdx = this.pickRandomIndex(this.currentIndex, true);
+                if (nextIdx !== -1) {
+                    this.playTrack(nextIdx, false);
+                } else {
+                    // 全曲エラーだった場合、再試行できるように失敗履歴をリセットして1曲試す
+                    this.failedIndices.clear();
+                    const retryIdx = this.pickRandomIndex(this.currentIndex, false);
+                    if (retryIdx !== -1) this.playTrack(retryIdx, false);
+                }
+            }
+
+            // ワンタップ再生（ブロック解除用）
+            resumeFromBlock() {
+                if (!this.isActive) return;
+                if (this.currentIndex < 0) {
+                    this.startForBattle();
+                    return;
+                }
+                this.audio.volume = this.getTargetVolume();
+                this.audio.play().then(() => {
+                    this.isBlocked = false;
+                    this.updateUI(false);
+                }).catch(() => {});
+            }
+
+            // 対戦終了・ロビー復帰時のスムーズなフェードアウト停止
+            stopWithFade(durationMs = 500) {
+                this.isActive = false;
+                this.isBlocked = false;
+                if (this.audio.paused) {
+                    this.clearFade();
+                    this.audio.currentTime = 0;
+                    this.updateUI(false);
+                    return;
+                }
+                this.fadeTo(0, durationMs, () => {
+                    this.audio.pause();
+                    this.audio.currentTime = 0;
+                    this.updateUI(false);
+                });
+            }
+
+            setVolume(vol01) {
+                this.volume = Math.min(1, Math.max(0, vol01));
+                if (this.volume > 0 && this.muted) {
+                    this.muted = false;
+                    localStorage.setItem(STORAGE_BGM_MUTE_KEY, 'false');
+                }
+                localStorage.setItem(STORAGE_BGM_VOL_KEY, String(this.volume));
+                this.clearFade();
+                this.audio.volume = this.getTargetVolume();
+                this.updateUI(this.failedIndices.size >= this.tracks.length);
+            }
+
+            toggleMute() {
+                this.muted = !this.muted;
+                localStorage.setItem(STORAGE_BGM_MUTE_KEY, String(this.muted));
+                this.clearFade();
+                this.audio.volume = this.getTargetVolume();
+                this.updateUI(this.failedIndices.size >= this.tracks.length);
+            }
+
+            updateUI(allFailed = false) {
+                const track = this.tracks[this.currentIndex];
+                const isPlaying = this.isActive && !this.audio.paused && !this.muted && this.volume > 0 && !allFailed;
+
+                if (els.bgmEq) {
+                    els.bgmEq.classList.toggle('is-playing', isPlaying);
+                }
+                if (els.bgmTrackTitle) {
+                    if (allFailed) {
+                        els.bgmTrackTitle.textContent = 'BGM 未検出';
+                    } else if (track) {
+                        els.bgmTrackTitle.textContent = track.label;
+                    } else {
+                        els.bgmTrackTitle.textContent = 'BGM 待機中...';
+                    }
+                }
+                if (els.btnBgmResume) {
+                    els.btnBgmResume.classList.toggle('hidden', !this.isBlocked || allFailed);
+                }
+                if (els.bgmErrorNote) {
+                    els.bgmErrorNote.classList.toggle('hidden', !allFailed);
+                }
+                if (els.iconBgmOn && els.iconBgmOff) {
+                    const showMuted = this.muted || this.volume === 0;
+                    els.iconBgmOn.classList.toggle('hidden', showMuted);
+                    els.iconBgmOff.classList.toggle('hidden', !showMuted);
+                }
+                if (els.bgmVolumeSlider && els.bgmVolumeLabel) {
+                    const pct = Math.round((this.muted ? 0 : this.volume) * 100);
+                    els.bgmVolumeSlider.value = String(pct);
+                    els.bgmVolumeLabel.textContent = `${pct}%`;
+                }
             }
         }
 
@@ -933,6 +1351,18 @@
             guestWaitingIndicator: document.getElementById('guest-waiting-indicator'),
             btnCancelRoom: document.getElementById('btn-cancel-room'),
 
+            // BGMミニバー
+            bgmEq: document.getElementById('bgm-eq'),
+            bgmTrackTitle: document.getElementById('bgm-track-title'),
+            btnBgmResume: document.getElementById('btn-bgm-resume'),
+            btnBgmShuffle: document.getElementById('btn-bgm-shuffle'),
+            btnBgmMute: document.getElementById('btn-bgm-mute'),
+            iconBgmOn: document.getElementById('icon-bgm-on'),
+            iconBgmOff: document.getElementById('icon-bgm-off'),
+            bgmVolumeSlider: document.getElementById('bgm-volume-slider'),
+            bgmVolumeLabel: document.getElementById('bgm-volume-label'),
+            bgmErrorNote: document.getElementById('bgm-error-note'),
+
             // マルチ対戦：プレイ＆リザルト
             battlePlayersGrid: document.getElementById('battle-players-grid'),
             battleProgress: document.getElementById('battle-progress'),
@@ -947,6 +1377,8 @@
             btnBattleRematch: document.getElementById('btn-battle-rematch'),
             btnBattleLobby: document.getElementById('btn-battle-lobby')
         };
+
+        const bgm = new BgmPlayer(BGM_TRACKS);
 
         // シングルプレイの状態管理
         const state = {
@@ -991,10 +1423,11 @@
             lastActionId: 0,
             lastTurnKey: '',
             hasPlayedFinishSound: false,
-            lastQrUrl: ''
+            lastQrUrl: '',
+            lastBgmSessionKey: '' // 対戦セッションごとのBGM開始判定キー
         };
 
-        // 偏りの少ないランダム正解生成（0〜3）
+        // 暗号論的擬似乱数による完全ランダム正解生成（0〜3、各25.0%）
         function pickRandomAnswer() {
             if (window.crypto && window.crypto.getRandomValues) {
                 const arr = new Uint32Array(1);
@@ -1002,6 +1435,11 @@
                 return arr[0] % 4;
             }
             return Math.floor(Math.random() * 4);
+        }
+
+        // ランダムな初期BGMトラック番号を生成
+        function pickRandomBgmIndex() {
+            return Math.floor(Math.random() * BGM_TRACKS.length);
         }
 
         // ==========================================
@@ -1230,6 +1668,9 @@
                     showBattleScreen('lobby');
                 }
             } else {
+                // シングルプレイへ戻ったら対戦BGMをフェードアウト停止
+                bgm.stopWithFade(400);
+                battle.lastBgmSessionKey = '';
                 hideAllBattleScreens();
                 els.statsPanel.classList.remove('hidden');
                 resetSingleGame();
@@ -1461,6 +1902,7 @@
             }
             if (retryCount === 0) {
                 sound.playClick();
+                bgm.unlock();
                 showLobbyMsg('ルームを作成しています...', true);
             }
             if (retryCount > 5) {
@@ -1493,6 +1935,7 @@
                     battle.lastTurnKey = '';
                     battle.hasPlayedFinishSound = false;
                     battle.lastQrUrl = '';
+                    battle.lastBgmSessionKey = '';
 
                     battle.roomData = {
                         roomCode: code,
@@ -1502,6 +1945,7 @@
                         currentQuestion: 1,
                         currentTurnIndex: 0,
                         correctAnswer: pickRandomAnswer(),
+                        bgmIndex: pickRandomBgmIndex(),
                         lastAction: null,
                         players: [
                             {
@@ -1613,7 +2057,10 @@
             }
 
             els.inputRoomCode.value = code;
-            if (overrideCode === null) sound.playClick();
+            if (overrideCode === null) {
+                sound.playClick();
+                bgm.unlock();
+            }
             showLobbyMsg(`ルーム ${code} に接続しています...`, true);
             destroyPeer();
             els.btnJoinRoom.disabled = true;
@@ -1643,6 +2090,7 @@
                         battle.lastTurnKey = '';
                         battle.hasPlayedFinishSound = false;
                         battle.lastQrUrl = '';
+                        battle.lastBgmSessionKey = '';
 
                         const inputName = els.battlePlayerName.value.trim();
                         if (inputName) localStorage.setItem(STORAGE_NAME_KEY, inputName);
@@ -1751,11 +2199,13 @@
             if (data.players.filter(p => p.connected).length < 2) return;
 
             sound.playClick();
+            bgm.unlock();
             data.status = 'playing';
             data.phase = 'answering';
             data.currentQuestion = 1;
             data.currentTurnIndex = 0;
             data.correctAnswer = pickRandomAnswer();
+            data.bgmIndex = pickRandomBgmIndex();
             data.lastAction = null;
             syncStateFromHost();
         }
@@ -1818,7 +2268,7 @@
             syncStateFromHost();
         }
 
-        // 再戦処理（現在接続中のメンバーで再スタート）
+        // 再戦処理（現在接続中のメンバーで再スタート＆新しいランダムBGMを同期）
         function rematchOnHost() {
             if (!battle.roomData) return;
             clearTimeout(battle.nextTurnTimer);
@@ -1841,6 +2291,9 @@
             data.currentQuestion = 1;
             data.currentTurnIndex = 0;
             data.correctAnswer = pickRandomAnswer();
+            // 前回と被らないBGMを選択して全員に同期
+            data.bgmIndex = bgm.pickRandomIndex(data.bgmIndex, false);
+            if (data.bgmIndex === -1) data.bgmIndex = pickRandomBgmIndex();
             data.lastAction = null;
             data.rematchCount = (data.rematchCount || 0) + 1;
             syncStateFromHost();
@@ -1851,6 +2304,7 @@
             const newName = els.waitingNameInput.value.trim().slice(0, 12);
             if (!newName || !battle.roomData) return;
             sound.playClick();
+            bgm.unlock();
             localStorage.setItem(STORAGE_NAME_KEY, newName);
             els.battlePlayerName.value = newName;
 
@@ -1867,6 +2321,8 @@
 
         // 待機画面の描画
         function renderBattleWaiting(data) {
+            bgm.stopWithFade(400);
+            battle.lastBgmSessionKey = '';
             showBattleScreen('waiting');
             els.waitingRoomCode.textContent = data.roomCode;
             renderWaitingQR(data.roomCode);
@@ -1919,6 +2375,8 @@
             }
 
             if (data.status === 'finished') {
+                bgm.stopWithFade(550);
+                battle.lastBgmSessionKey = '';
                 renderBattleResult(data);
                 showBattleScreen('finished');
                 return;
@@ -1926,6 +2384,13 @@
 
             battle.hasPlayedFinishSound = false;
             showBattleScreen('playing');
+
+            // 対戦開始・再戦時にホスト同期の初期BGMで自動再生（フェードイン付き）
+            const sessionKey = `${data.roomCode}-${data.rematchCount || 0}`;
+            if (battle.lastBgmSessionKey !== sessionKey) {
+                battle.lastBgmSessionKey = sessionKey;
+                bgm.startForBattle(data.bgmIndex);
+            }
 
             const players = data.players || [];
             const isInfinite = data.questionsPerPlayer === 0;
@@ -2145,6 +2610,7 @@
         function rematchBattle() {
             if (!battle.roomCode || !battle.roomData) return;
             sound.playClick();
+            bgm.unlock();
             if (battle.isHost) {
                 rematchOnHost();
             } else if (battle.hostConn && battle.hostConn.open) {
@@ -2154,6 +2620,7 @@
 
         // ルーム退出・ロビーへ戻る
         function leaveBattleRoom(errorMsg = '') {
+            bgm.stopWithFade(400);
             destroyPeer();
             clearRoomQueryParam();
             battle.roomCode = null;
@@ -2163,6 +2630,7 @@
             battle.lastActionId = 0;
             battle.lastTurnKey = '';
             battle.lastQrUrl = '';
+            battle.lastBgmSessionKey = '';
             els.inputRoomCode.value = '';
             els.btnCreateRoom.disabled = false;
             els.btnJoinRoom.disabled = false;
@@ -2212,6 +2680,26 @@
         els.btnRetry.addEventListener('click', () => {
             sound.playClick();
             resetSingleGame();
+        });
+
+        // BGMミニバーのイベントリスナー
+        els.btnBgmResume.addEventListener('click', () => {
+            bgm.resumeFromBlock();
+        });
+
+        els.btnBgmShuffle.addEventListener('click', () => {
+            sound.playClick();
+            bgm.playRandomNext();
+        });
+
+        els.btnBgmMute.addEventListener('click', () => {
+            sound.playClick();
+            bgm.toggleMute();
+        });
+
+        els.bgmVolumeSlider.addEventListener('input', (e) => {
+            const val = parseInt(e.target.value, 10) / 100;
+            bgm.setVolume(val);
         });
 
         // マルチ対戦の問題数切替
@@ -2298,6 +2786,7 @@
                 els.battlePlayerName.value = savedName;
             }
 
+            bgm.updateUI(false);
             renderHistoryDots();
             updateStats();
             loadNextQuestion();
