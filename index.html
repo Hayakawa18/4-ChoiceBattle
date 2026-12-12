@@ -799,11 +799,11 @@
 
                     <div class="flex items-center gap-1.5 shrink-0">
                         <!-- 自動再生ブロック時のワンタップ再生ボタン -->
-                        <button id="btn-bgm-resume" class="hidden glass-action-btn px-2.5 py-1 rounded-full text-[10px] font-semibold text-emerald-200 border-emerald-400/40 bg-emerald-500/20 flex items-center gap-1 whitespace-nowrap">
+                        <button id="btn-bgm-resume" class="hidden glass-action-btn px-2.5 py-1 rounded-full text-[10px] font-semibold text-emerald-200 border-emerald-400/40 bg-emerald-500/20 flex items-center gap-1 whitespace-nowrap pulse-glow">
                             <svg class="w-3 h-3" fill="currentColor" viewBox="0 0 24 24">
                                 <path d="M8 5v14l11-7z"/>
                             </svg>
-                            <span>BGM再生</span>
+                            <span>タップでBGM再生</span>
                         </button>
 
                         <!-- シャッフル（ランダム曲切替）ボタン -->
@@ -1044,6 +1044,50 @@
             return sharedAudioCtx;
         }
 
+        // iOSマナーモード回避用：極小の無音WAV Blob URLを動的生成
+        function createSilentWavBlobUrl() {
+            const buffer = new ArrayBuffer(46);
+            const view = new DataView(buffer);
+            const writeStr = (offset, str) => {
+                for (let i = 0; i < str.length; i++) {
+                    view.setUint8(offset + i, str.charCodeAt(i));
+                }
+            };
+            writeStr(0, 'RIFF');
+            view.setUint32(4, 38, true);
+            writeStr(8, 'WAVE');
+            writeStr(12, 'fmt ');
+            view.setUint32(16, 16, true);
+            view.setUint16(20, 1, true);     // PCM
+            view.setUint16(22, 1, true);     // Mono
+            view.setUint32(24, 8000, true);  // SampleRate
+            view.setUint32(28, 16000, true); // ByteRate
+            view.setUint16(32, 2, true);     // BlockAlign
+            view.setUint16(34, 16, true);    // BitsPerSample
+            writeStr(36, 'data');
+            view.setUint32(40, 2, true);
+            view.setUint16(42, 0, true);     // 1サンプルの無音
+            return URL.createObjectURL(new Blob([buffer], { type: 'audio/wav' }));
+        }
+
+        // Promise / コールバック両対応の decodeAudioData ラッパー（iOS Safari互換）
+        function decodeAudioDataCompat(ctx, arrayBuffer) {
+            return new Promise((resolve, reject) => {
+                try {
+                    const ret = ctx.decodeAudioData(
+                        arrayBuffer,
+                        (decoded) => resolve(decoded),
+                        (err) => reject(err || new Error('DecodeFailed'))
+                    );
+                    if (ret && typeof ret.then === 'function') {
+                        ret.then(resolve, reject);
+                    }
+                } catch (e) {
+                    reject(e);
+                }
+            });
+        }
+
         /**
          * Web Audio API を用いたガラス風の控えめな効果音（SE）ジェネレーター
          */
@@ -1114,22 +1158,32 @@
         }
 
         /**
-         * スマホ（iOS Safari / Chrome）完全対応の Web Audio API BGMエンジン
-         * - fetch + decodeAudioData + AudioBufferSourceNode + GainNode で確実な音量制御・フェードを実現
-         * - AudioBuffer キャッシュにより2回目以降や再戦時は即時再生
-         * - file:/// 直開き等で fetch が失敗した場合のみ HTMLAudioElement へ自動フォールバック
+         * スマホ（iOS Safari / Chrome・Android Chrome）完全対応の Web Audio API BGMエンジン
+         * - ユーザージェスチャー外の AudioContext.resume() ハングを防止し、即座にタップ解除可能に制御
+         * - 無音WAVによるiOSオーディオセッション起動＆1サンプル無音バッファによるWeb Audioアンロック
+         * - AudioBuffer キャッシュを最大2曲（LRU）に制限し、スマホのメモリ不足・無音化を防止
+         * - file:/// 直開きやデコード不可時は HTMLAudioElement へ自動フォールバック
          */
         class BgmEngine {
             constructor(tracks) {
                 this.tracks = tracks;
-                this.bufferCache = new Map(); // index -> AudioBuffer
+                this.bufferCache = new Map(); // index -> AudioBuffer（最大2曲キャッシュ）
+                this.maxCacheSize = 2;
                 this.failedIndices = new Set();
 
                 this.gainNode = null;
                 this.currentSource = null;
                 this.stopFadeTimer = null;
+                this.stateListenerBound = false;
 
-                // フォールバック用 HTMLAudioElement（file:/// 等で fetch が失敗した場合に使用）
+                // iOS用無音アンロック要素（マナーモード時のメディア再生チャネル有効化）
+                this.silentAudio = null;
+                this.hasUnlockedOnce = false;
+
+                // ロック中にデコード完了した待機バッファ（タップした瞬間に0ms再生）
+                this.pendingPlay = null;
+
+                // フォールバック用 HTMLAudioElement
                 this.useFallback = false;
                 this.fallbackAudio = null;
                 this.fallbackFadeTimer = null;
@@ -1155,21 +1209,91 @@
                     this.gainNode.gain.value = this.getTargetVolume();
                     this.gainNode.connect(ctx.destination);
                 }
+                if (!this.stateListenerBound) {
+                    this.stateListenerBound = true;
+                    ctx.addEventListener('statechange', () => {
+                        if (ctx.state === 'running' && this.isActive && this.isBlocked && this.pendingPlay) {
+                            const pending = this.pendingPlay;
+                            this.pendingPlay = null;
+                            if (pending.token === this.playToken) {
+                                this.startWebAudioBuffer(pending.buffer, pending.withFadeIn, pending.token);
+                            }
+                        } else if ((ctx.state === 'suspended' || ctx.state === 'interrupted') && this.isActive && this.isPlaying) {
+                            // バックグラウンド復帰後などで中断された場合は再タップで復帰可能にする
+                            this.isBlocked = true;
+                            this.updateUI(false);
+                        }
+                    });
+                }
                 return ctx;
             }
 
-            // 初回タッチ・クリック時に AudioContext を確実に resume()
+            // ユーザージェスチャー（touchend / click）内で iOS/Android のオーディオ出力を確実にアンロック
             unlock() {
                 if (navigator.audioSession) {
                     try { navigator.audioSession.type = 'playback'; } catch (e) {}
                 }
-                const ctx = this.ensureWebAudio();
-                if (ctx && ctx.state === 'suspended') {
-                    ctx.resume().then(() => {
-                        if (this.isActive && this.isBlocked) {
-                            this.resumeFromBlock();
+
+                // 1. iPhoneマナーモード時でもWeb Audioが鳴るよう、初回タップ時に無音WAVを<audio>で一瞬再生
+                if (!this.hasUnlockedOnce) {
+                    try {
+                        if (!this.silentAudio) {
+                            this.silentAudio = new Audio(createSilentWavBlobUrl());
+                            this.silentAudio.setAttribute('playsinline', '');
+                            this.silentAudio.playsInline = true;
                         }
-                    }).catch(() => {});
+                        const sp = this.silentAudio.play();
+                        if (sp && typeof sp.then === 'function') {
+                            sp.then(() => { this.hasUnlockedOnce = true; }).catch(() => {});
+                        } else {
+                            this.hasUnlockedOnce = true;
+                        }
+                    } catch (e) {}
+                }
+
+                // 2. Web AudioContext を resume() し、1サンプルの無音バッファを同期再生してハードウェアを起動
+                const ctx = this.ensureWebAudio();
+                if (ctx) {
+                    try {
+                        if (ctx.state !== 'running') {
+                            ctx.resume().then(() => {
+                                this.tryFlushPendingPlay();
+                            }).catch(() => {});
+                        }
+                        const silentBuf = ctx.createBuffer(1, 1, 22050);
+                        const silentSrc = ctx.createBufferSource();
+                        silentSrc.buffer = silentBuf;
+                        silentSrc.connect(ctx.destination);
+                        silentSrc.start(0);
+                    } catch (e) {}
+
+                    if (ctx.state === 'running') {
+                        this.tryFlushPendingPlay();
+                    }
+                }
+
+                // フォールバックモードでブロック中だった場合も解除
+                if (this.useFallback && this.isActive && this.isBlocked) {
+                    this.resumeFromBlock();
+                }
+            }
+
+            // アンロック完了時に待機中の曲を即座に再生開始
+            tryFlushPendingPlay() {
+                if (!this.isActive) return;
+                const ctx = getSharedAudioContext();
+                if (!ctx || ctx.state !== 'running') return;
+
+                if (this.pendingPlay && this.pendingPlay.token === this.playToken) {
+                    const pending = this.pendingPlay;
+                    this.pendingPlay = null;
+                    this.startWebAudioBuffer(pending.buffer, pending.withFadeIn, pending.token);
+                } else if (this.isBlocked && !this.isLoading && !this.isPlaying && this.currentIndex >= 0) {
+                    this.playTrack(this.currentIndex, true);
+                } else if (this.isBlocked && this.isPlaying) {
+                    // interrupted から running に復帰したケース
+                    this.isBlocked = false;
+                    this.updateUI(false);
                 }
             }
 
@@ -1206,6 +1330,7 @@
             // 現在の Web Audio ソースを安全に停止（onended による次曲遷移を防止）
             stopCurrentWebAudioSource() {
                 clearTimeout(this.stopFadeTimer);
+                this.pendingPlay = null;
                 if (this.currentSource) {
                     const src = this.currentSource;
                     this.currentSource = null;
@@ -1226,28 +1351,38 @@
                 }
             }
 
-            // 曲のロード・デコード（キャッシュ対応）
+            // 曲のロード・デコード（スマホのメモリ節約のため最大2曲LRUキャッシュ）
             async loadAudioBuffer(index) {
                 if (this.bufferCache.has(index)) {
-                    return this.bufferCache.get(index);
+                    const cached = this.bufferCache.get(index);
+                    // LRU更新
+                    this.bufferCache.delete(index);
+                    this.bufferCache.set(index, cached);
+                    return cached;
                 }
                 const ctx = this.ensureWebAudio();
                 if (!ctx) throw new Error('WebAudioUnavailable');
 
                 const track = this.tracks[index];
-                const res = await fetch(track.src);
+                const res = await fetch(track.src, { cache: 'default' });
                 if (!res.ok) {
                     const err = new Error(`HTTP ${res.status}`);
                     err.isHttpError = true;
                     throw err;
                 }
                 const arrayBuffer = await res.arrayBuffer();
-                const audioBuffer = await ctx.decodeAudioData(arrayBuffer);
+                const audioBuffer = await decodeAudioDataCompat(ctx, arrayBuffer);
+
+                // キャッシュ上限を超えたら最も古い曲のバッファを解放
+                if (this.bufferCache.size >= this.maxCacheSize) {
+                    const oldestKey = this.bufferCache.keys().next().value;
+                    this.bufferCache.delete(oldestKey);
+                }
                 this.bufferCache.set(index, audioBuffer);
                 return audioBuffer;
             }
 
-            // トラック再生メイン処理
+            // トラック再生メイン処理（resume()でハングしない非ブロッキング設計）
             async playTrack(index, withFadeIn = true) {
                 if (index < 0 || index >= this.tracks.length) return;
                 const token = ++this.playToken;
@@ -1284,30 +1419,30 @@
 
                     this.isLoading = false;
 
-                    // AudioContext が suspended なら resume を試みる
-                    if (ctx.state === 'suspended') {
-                        try {
-                            await ctx.resume();
-                        } catch (e) {}
-                    }
-
-                    if (token !== this.playToken || !this.isActive) return;
-
-                    // それでも suspended なら自動再生ブロック扱いにしてワンタップボタン表示
-                    if (ctx.state === 'suspended') {
-                        this.isBlocked = true;
-                        this.isPlaying = false;
-                        this.updateUI(false);
+                    // すでに running なら即座に再生
+                    if (ctx.state === 'running') {
+                        this.startWebAudioBuffer(buffer, withFadeIn, token);
                         return;
                     }
 
-                    this.startWebAudioBuffer(buffer, withFadeIn, token);
+                    // suspended / interrupted の場合は await してハングさせない！
+                    // 先に待機バッファを保存し「タップでBGM再生」ボタンを表示した上で、非同期にresumeを試みる
+                    this.pendingPlay = { index, buffer, withFadeIn, token };
+                    this.isBlocked = true;
+                    this.isPlaying = false;
+                    this.updateUI(false);
+
+                    ctx.resume().then(() => {
+                        if (token === this.playToken && this.isActive && ctx.state === 'running') {
+                            this.tryFlushPendingPlay();
+                        }
+                    }).catch(() => {});
                 } catch (err) {
                     if (token !== this.playToken || !this.isActive) return;
                     this.isLoading = false;
 
-                    // file:/// 環境での fetch 失敗（CORS / TypeError）時は HTMLAudioElement へ自動フォールバック
-                    if (!err.isHttpError && window.location.protocol === 'file:') {
+                    // file:/// やデコードエラー時は HTMLAudioElement へフォールバックを試みる
+                    if (!err.isHttpError) {
                         this.useFallback = true;
                         this.playTrackFallback(index, withFadeIn, token);
                         return;
@@ -1330,6 +1465,8 @@
             startWebAudioBuffer(buffer, withFadeIn, token) {
                 const ctx = this.ensureWebAudio();
                 if (!ctx || !this.gainNode) return;
+
+                this.stopCurrentWebAudioSource();
 
                 const source = ctx.createBufferSource();
                 source.buffer = buffer;
@@ -1363,12 +1500,14 @@
                 this.updateUI(false);
             }
 
-            // HTMLAudioElement フォールバック再生（file:/// 直開き用）
+            // HTMLAudioElement フォールバック再生（file:/// 直開き・デコード非対応時用）
             playTrackFallback(index, withFadeIn, token) {
                 if (!this.fallbackAudio) {
                     this.fallbackAudio = new Audio();
                     this.fallbackAudio.preload = 'auto';
                     this.fallbackAudio.loop = false;
+                    this.fallbackAudio.setAttribute('playsinline', '');
+                    this.fallbackAudio.playsInline = true;
 
                     this.fallbackAudio.addEventListener('ended', () => {
                         if (this.isActive && this.useFallback) {
@@ -1427,7 +1566,7 @@
             }
 
             // ワンタップ再生（自動再生ブロック解除用）
-            async resumeFromBlock() {
+            resumeFromBlock() {
                 if (!this.isActive) return;
                 if (this.useFallback && this.fallbackAudio) {
                     this.fallbackAudio.volume = this.getTargetVolume();
@@ -1440,12 +1579,18 @@
                 }
 
                 const ctx = this.ensureWebAudio();
-                if (ctx && ctx.state === 'suspended') {
-                    try { await ctx.resume(); } catch (e) {}
+                if (ctx) {
+                    ctx.resume().then(() => {
+                        this.tryFlushPendingPlay();
+                    }).catch(() => {});
                 }
-                const targetIdx = this.currentIndex >= 0 ? this.currentIndex : this.pickRandomIndex(-1, false);
-                if (targetIdx !== -1) {
-                    this.playTrack(targetIdx, true);
+                if (ctx && ctx.state === 'running') {
+                    this.tryFlushPendingPlay();
+                } else if (!this.pendingPlay && !this.isLoading) {
+                    const targetIdx = this.currentIndex >= 0 ? this.currentIndex : this.pickRandomIndex(-1, false);
+                    if (targetIdx !== -1) {
+                        this.playTrack(targetIdx, true);
+                    }
                 }
             }
 
@@ -1679,8 +1824,8 @@
 
         const bgm = new BgmEngine(BGM_TRACKS);
 
-        // 初回タッチ・クリック時に AudioContext を確実に resume() するためのグローバルアンロック
-        ['touchstart', 'pointerdown', 'click'].forEach(evName => {
+        // 初回タッチ・クリック時に AudioContext と iOS オーディオセッションを確実にアンロック
+        ['touchend', 'click', 'keydown'].forEach(evName => {
             window.addEventListener(evName, () => {
                 bgm.unlock();
             }, { passive: true });
@@ -3383,20 +3528,24 @@
 
         // BGMミニバーのイベントリスナー（スマホの input / change 両対応）
         els.btnBgmResume.addEventListener('click', () => {
+            bgm.unlock();
             bgm.resumeFromBlock();
         });
 
         els.btnBgmShuffle.addEventListener('click', () => {
             sound.playClick();
+            bgm.unlock();
             bgm.playRandomNext();
         });
 
         els.btnBgmMute.addEventListener('click', () => {
             sound.playClick();
+            bgm.unlock();
             bgm.toggleMute();
         });
 
         const handleBgmVolumeInput = (e) => {
+            bgm.unlock();
             const val = parseInt(e.target.value, 10) / 100;
             bgm.setVolume(val);
         };
