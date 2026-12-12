@@ -1,0 +1,2317 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>INTUITION — 直感4択トレーニング</title>
+    <!-- Tailwind CSS -->
+    <script src="https://cdn.tailwindcss.com"></script>
+    <!-- PeerJS (WebRTC P2P 通信ライブラリ) -->
+    <script src="https://unpkg.com/peerjs@1.5.4/dist/peerjs.min.js"></script>
+    <!-- QRCode.js (クライアントサイドQRコード生成) -->
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/qrcodejs/1.0.0/qrcode.min.js"></script>
+    <!-- Google Fonts: Inter & Noto Sans JP -->
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700&family=Noto+Sans+JP:wght@300;400;500;600;700&display=swap" rel="stylesheet">
+
+    <style>
+        /* 基本フォントとベース背景設定 */
+        :root {
+            --glass-bg: rgba(255, 255, 255, 0.065);
+            --glass-bg-hover: rgba(255, 255, 255, 0.12);
+            --glass-border: rgba(255, 255, 255, 0.16);
+            --glass-highlight: rgba(255, 255, 255, 0.35);
+            --glass-shadow: rgba(0, 0, 0, 0.35);
+        }
+
+        body {
+            font-family: 'Inter', 'Noto Sans JP', -apple-system, BlinkMacSystemFont, sans-serif;
+            background-color: #060913;
+            color: #f8fafc;
+            min-height: 100vh;
+            overflow-x: hidden;
+            -webkit-tap-highlight-color: transparent;
+            user-select: none;
+        }
+
+        /* 背景の浮遊する光のオーブ（メッシュグラデーション風） */
+        .ambient-bg {
+            position: fixed;
+            inset: 0;
+            z-index: -1;
+            overflow: hidden;
+            background: radial-gradient(circle at 50% 0%, #111b33 0%, #060913 75%);
+        }
+
+        .orb {
+            position: absolute;
+            border-radius: 50%;
+            filter: blur(85px);
+            opacity: 0.55;
+            will-change: transform, border-radius;
+        }
+
+        .orb-1 {
+            width: 52vw;
+            height: 52vw;
+            max-width: 620px;
+            max-height: 620px;
+            background: radial-gradient(circle, rgba(56, 189, 248, 0.55) 0%, rgba(37, 99, 235, 0.25) 60%, transparent 100%);
+            top: -15%;
+            left: -10%;
+            animation: floatOrb1 22s ease-in-out infinite alternate;
+        }
+
+        .orb-2 {
+            width: 48vw;
+            height: 48vw;
+            max-width: 580px;
+            max-height: 580px;
+            background: radial-gradient(circle, rgba(168, 85, 247, 0.48) 0%, rgba(99, 102, 241, 0.22) 60%, transparent 100%);
+            bottom: -15%;
+            right: -10%;
+            animation: floatOrb2 26s ease-in-out infinite alternate;
+        }
+
+        .orb-3 {
+            width: 38vw;
+            height: 38vw;
+            max-width: 460px;
+            max-height: 460px;
+            background: radial-gradient(circle, rgba(45, 212, 191, 0.35) 0%, rgba(16, 185, 129, 0.15) 60%, transparent 100%);
+            top: 40%;
+            left: 55%;
+            transform: translate(-50%, -50%);
+            animation: floatOrb3 19s ease-in-out infinite alternate;
+        }
+
+        @keyframes floatOrb1 {
+            0% { transform: translate(0, 0) scale(1); }
+            50% { transform: translate(8%, 12%) scale(1.08); }
+            100% { transform: translate(-4%, 6%) scale(0.95); }
+        }
+
+        @keyframes floatOrb2 {
+            0% { transform: translate(0, 0) scale(1); }
+            50% { transform: translate(-10%, -8%) scale(1.1); }
+            100% { transform: translate(5%, -14%) scale(0.96); }
+        }
+
+        @keyframes floatOrb3 {
+            0% { transform: translate(-50%, -50%) scale(0.95); }
+            50% { transform: translate(-42%, -58%) scale(1.12); }
+            100% { transform: translate(-58%, -44%) scale(1); }
+        }
+
+        /* リキッドグラス・メインパネル */
+        .liquid-glass {
+            background: linear-gradient(
+                145deg,
+                rgba(255, 255, 255, 0.09) 0%,
+                rgba(255, 255, 255, 0.03) 100%
+            );
+            backdrop-filter: blur(28px) saturate(180%);
+            -webkit-backdrop-filter: blur(28px) saturate(180%);
+            border: 1px solid rgba(255, 255, 255, 0.14);
+            box-shadow:
+                0 24px 48px -12px rgba(0, 0, 0, 0.45),
+                inset 0 1px 1px rgba(255, 255, 255, 0.32),
+                inset 0 -1px 1px rgba(255, 255, 255, 0.05);
+        }
+
+        /* リキッドグラス・小要素（ピル、統計ボックス） */
+        .liquid-glass-subtle {
+            background: rgba(255, 255, 255, 0.045);
+            backdrop-filter: blur(18px) saturate(160%);
+            -webkit-backdrop-filter: blur(18px) saturate(160%);
+            border: 1px solid rgba(255, 255, 255, 0.1);
+            box-shadow:
+                0 8px 20px -6px rgba(0, 0, 0, 0.25),
+                inset 0 1px 0.5px rgba(255, 255, 255, 0.2);
+        }
+
+        /* 選択肢ボタン（リキッドグラス＆弾力のあるマイクロインタラクション） */
+        .choice-btn {
+            position: relative;
+            overflow: hidden;
+            background: linear-gradient(
+                160deg,
+                rgba(255, 255, 255, 0.1) 0%,
+                rgba(255, 255, 255, 0.035) 100%
+            );
+            backdrop-filter: blur(20px) saturate(180%);
+            -webkit-backdrop-filter: blur(20px) saturate(180%);
+            border: 1px solid rgba(255, 255, 255, 0.16);
+            box-shadow:
+                0 10px 25px -5px rgba(0, 0, 0, 0.25),
+                inset 0 1px 1px rgba(255, 255, 255, 0.35),
+                inset 0 -1px 1px rgba(0, 0, 0, 0.12);
+            transition:
+                transform 0.28s cubic-bezier(0.34, 1.56, 0.64, 1),
+                background 0.25s ease,
+                border-color 0.25s ease,
+                box-shadow 0.25s ease,
+                opacity 0.25s ease;
+        }
+
+        /* 光の反射シマー効果 */
+        .choice-btn::before {
+            content: '';
+            position: absolute;
+            top: 0;
+            left: -100%;
+            width: 60%;
+            height: 100%;
+            background: linear-gradient(
+                90deg,
+                transparent,
+                rgba(255, 255, 255, 0.14),
+                transparent
+            );
+            transform: skewX(-20deg);
+            transition: left 0.55s ease;
+            pointer-events: none;
+        }
+
+        .choice-btn:not(:disabled):hover {
+            transform: translateY(-3px) scale(1.015);
+            background: linear-gradient(
+                160deg,
+                rgba(255, 255, 255, 0.16) 0%,
+                rgba(255, 255, 255, 0.06) 100%
+            );
+            border-color: rgba(255, 255, 255, 0.32);
+            box-shadow:
+                0 16px 32px -8px rgba(0, 0, 0, 0.35),
+                inset 0 1px 1.5px rgba(255, 255, 255, 0.5),
+                0 0 20px rgba(255, 255, 255, 0.08);
+        }
+
+        .choice-btn:not(:disabled):hover::before {
+            left: 140%;
+        }
+
+        .choice-btn:not(:disabled):active {
+            transform: scale(0.95);
+            transition-duration: 0.1s;
+        }
+
+        /* 正解フィードバック（エメラルド/シアン系の光） */
+        .choice-btn.is-correct {
+            background: linear-gradient(
+                145deg,
+                rgba(16, 185, 129, 0.32) 0%,
+                rgba(6, 182, 212, 0.18) 100%
+            );
+            border-color: rgba(52, 211, 153, 0.75);
+            box-shadow:
+                0 0 32px rgba(16, 185, 129, 0.38),
+                inset 0 1px 1.5px rgba(167, 243, 208, 0.65);
+            transform: scale(1.02);
+        }
+
+        /* 不正解時に「本当は正解だった選択肢」を柔らかく光らせる */
+        .choice-btn.is-reveal-correct {
+            background: linear-gradient(
+                145deg,
+                rgba(16, 185, 129, 0.2) 0%,
+                rgba(6, 182, 212, 0.1) 100%
+            );
+            border-color: rgba(52, 211, 153, 0.55);
+            box-shadow:
+                0 0 24px rgba(16, 185, 129, 0.25),
+                inset 0 1px 1px rgba(167, 243, 208, 0.45);
+        }
+
+        /* 不正解フィードバック（コーラル/ローズ系の光） */
+        .choice-btn.is-wrong {
+            background: linear-gradient(
+                145deg,
+                rgba(244, 63, 94, 0.3) 0%,
+                rgba(251, 113, 133, 0.15) 100%
+            );
+            border-color: rgba(251, 113, 133, 0.7);
+            box-shadow:
+                0 0 28px rgba(244, 63, 94, 0.32),
+                inset 0 1px 1.5px rgba(254, 205, 211, 0.55);
+            animation: subtleShake 0.36s cubic-bezier(0.36, 0.07, 0.19, 0.97);
+        }
+
+        /* 選ばれなかった他のボタンを少し控えめに */
+        .choice-btn.is-dimmed {
+            opacity: 0.42;
+            transform: scale(0.98);
+        }
+
+        @keyframes subtleShake {
+            0%, 100% { transform: translateX(0); }
+            20% { transform: translateX(-4px); }
+            40% { transform: translateX(4px); }
+            60% { transform: translateX(-2.5px); }
+            80% { transform: translateX(2.5px); }
+        }
+
+        /* セグメントコントロールのアクティブピル */
+        .segment-pill {
+            background: linear-gradient(
+                180deg,
+                rgba(255, 255, 255, 0.2) 0%,
+                rgba(255, 255, 255, 0.1) 100%
+            );
+            border: 1px solid rgba(255, 255, 255, 0.24);
+            box-shadow:
+                0 4px 12px rgba(0, 0, 0, 0.2),
+                inset 0 1px 1px rgba(255, 255, 255, 0.4);
+            transition: transform 0.32s cubic-bezier(0.34, 1.3, 0.64, 1);
+        }
+
+        /* 問題切り替え時のスムーズなフェード */
+        .fade-slide-in {
+            animation: fadeSlideIn 0.28s cubic-bezier(0.22, 1, 0.36, 1) forwards;
+        }
+
+        @keyframes fadeSlideIn {
+            from {
+                opacity: 0;
+                transform: translateY(6px);
+            }
+            to {
+                opacity: 1;
+                transform: translateY(0);
+            }
+        }
+
+        /* 履歴ドット */
+        .history-dot {
+            transition: all 0.3s cubic-bezier(0.34, 1.56, 0.64, 1);
+        }
+
+        .dot-correct {
+            background: #34d399;
+            box-shadow: 0 0 10px rgba(52, 211, 153, 0.8);
+        }
+
+        .dot-wrong {
+            background: #fb7185;
+            box-shadow: 0 0 8px rgba(251, 113, 133, 0.65);
+        }
+
+        .dot-empty {
+            background: rgba(255, 255, 255, 0.14);
+        }
+
+        /* ガラスボタン（リセット・もう一度挑戦など） */
+        .glass-action-btn {
+            background: rgba(255, 255, 255, 0.08);
+            border: 1px solid rgba(255, 255, 255, 0.16);
+            box-shadow: inset 0 1px 0.5px rgba(255, 255, 255, 0.25);
+            transition: all 0.2s ease;
+        }
+
+        .glass-action-btn:hover {
+            background: rgba(255, 255, 255, 0.16);
+            border-color: rgba(255, 255, 255, 0.3);
+            transform: translateY(-1px);
+        }
+
+        .glass-action-btn:active {
+            transform: scale(0.96);
+        }
+
+        /* マルチ対戦：アクティブなプレイヤーカードのグロー演出 */
+        .battle-card-active {
+            background: linear-gradient(
+                145deg,
+                rgba(56, 189, 248, 0.18) 0%,
+                rgba(16, 185, 129, 0.1) 100%
+            ) !important;
+            border-color: rgba(103, 232, 249, 0.55) !important;
+            box-shadow:
+                0 0 24px rgba(56, 189, 248, 0.25),
+                inset 0 1px 1px rgba(255, 255, 255, 0.45) !important;
+            transform: translateY(-2px);
+        }
+
+        /* QRコードコンテナのスタイル調整 */
+        #waiting-qrcode img,
+        #waiting-qrcode canvas {
+            display: block;
+            width: 148px !important;
+            height: 148px !important;
+            border-radius: 6px;
+        }
+
+        /* リキッドグラス・テキスト入力 */
+        .glass-input {
+            background: rgba(255, 255, 255, 0.06);
+            border: 1px solid rgba(255, 255, 255, 0.16);
+            box-shadow: inset 0 2px 6px rgba(0, 0, 0, 0.2);
+            transition: all 0.2s ease;
+        }
+
+        .glass-input:focus {
+            outline: none;
+            background: rgba(255, 255, 255, 0.1);
+            border-color: rgba(103, 232, 249, 0.6);
+            box-shadow:
+                0 0 16px rgba(56, 189, 248, 0.2),
+                inset 0 2px 6px rgba(0, 0, 0, 0.15);
+        }
+
+        /* 待機中パルスアニメーション */
+        @keyframes pulseGlow {
+            0%, 100% { opacity: 0.55; transform: scale(0.98); }
+            50% { opacity: 1; transform: scale(1.04); }
+        }
+
+        .pulse-glow {
+            animation: pulseGlow 2.2s ease-in-out infinite;
+        }
+    </style>
+</head>
+<body class="flex flex-col items-center justify-center p-4 sm:p-6">
+
+    <!-- 背景：浮遊する光のオーブ -->
+    <div class="ambient-bg" aria-hidden="true">
+        <div class="orb orb-1"></div>
+        <div class="orb orb-2"></div>
+        <div class="orb orb-3"></div>
+    </div>
+
+    <!-- メインコンテナ -->
+    <main class="w-full max-w-md mx-auto flex flex-col gap-4 sm:gap-5 relative z-10">
+
+        <!-- トップヘッダー：タイトル・モード切替・サウンド＆リセット -->
+        <header class="flex flex-wrap items-center justify-between gap-2 px-1">
+            <!-- タイトル -->
+            <div class="flex items-center gap-2">
+                <div class="w-2.5 h-2.5 rounded-full bg-cyan-300 shadow-[0_0_12px_rgba(103,232,249,0.9)]"></div>
+                <h1 class="text-sm font-semibold tracking-[0.18em] text-white/90 uppercase">Intuition</h1>
+            </div>
+
+            <!-- サウンド＆リセットボタン -->
+            <div class="flex items-center gap-1.5 sm:order-3">
+                <button id="btn-sound" title="効果音のオン/オフ" aria-label="効果音の切り替え"
+                    class="glass-action-btn w-9 h-9 rounded-full flex items-center justify-center text-white/80 hover:text-white">
+                    <!-- Sound ON SVG -->
+                    <svg id="icon-sound-on" class="w-4 h-4" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="1.8">
+                        <path stroke-linecap="round" stroke-linejoin="round" d="M15.536 8.464a5 5 0 010 7.072m2.828-9.9a9 9 0 010 12.728M5.586 15H4a1 1 0 01-1-1v-4a1 1 0 011-1h1.586l4.707-4.707C10.923 3.663 12 4.109 12 5v14c0 .891-1.077 1.337-1.707.707L5.586 15z" />
+                    </svg>
+                    <!-- Sound OFF SVG -->
+                    <svg id="icon-sound-off" class="w-4 h-4 hidden text-white/45" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="1.8">
+                        <path stroke-linecap="round" stroke-linejoin="round" d="M5.586 15H4a1 1 0 01-1-1v-4a1 1 0 011-1h1.586l4.707-4.707C10.923 3.663 12 4.109 12 5v14c0 .891-1.077 1.337-1.707.707L5.586 15z" />
+                        <path stroke-linecap="round" stroke-linejoin="round" d="M17 14l2-2m0 0l2-2m-2 2l-2-2m2 2l2 2" />
+                    </svg>
+                </button>
+                <button id="btn-reset" title="記録をリセット" aria-label="記録をリセット"
+                    class="glass-action-btn w-9 h-9 rounded-full flex items-center justify-center text-white/80 hover:text-white">
+                    <svg class="w-4 h-4" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="1.8">
+                        <path stroke-linecap="round" stroke-linejoin="round" d="M4 4v5h.582m15.356 2A8.001 8.001 0 004.582 9m0 0H9m11 11v-5h-.581m0 0a8.003 8.003 0 01-15.357-2m15.357 2H15" />
+                    </svg>
+                </button>
+            </div>
+
+            <!-- モード切替セグメントコントロール（3モード） -->
+            <div class="liquid-glass-subtle rounded-full p-1 relative flex items-center w-full sm:w-64 sm:order-2" role="tablist" aria-label="モード選択">
+                <div id="segment-pill" class="segment-pill absolute top-1 bottom-1 left-1 w-[calc(33.333%-3px)] rounded-full pointer-events-none"></div>
+                <button id="mode-endless" role="tab" aria-selected="true"
+                    class="relative z-10 flex-1 py-1.5 text-xs font-medium text-white transition-colors duration-200 text-center rounded-full">
+                    エンドレス
+                </button>
+                <button id="mode-test" role="tab" aria-selected="false"
+                    class="relative z-10 flex-1 py-1.5 text-xs font-medium text-white/60 hover:text-white/90 transition-colors duration-200 text-center rounded-full">
+                    10問テスト
+                </button>
+                <button id="mode-battle" role="tab" aria-selected="false"
+                    class="relative z-10 flex-1 py-1.5 text-xs font-medium text-white/60 hover:text-white/90 transition-colors duration-200 text-center rounded-full">
+                    マルチ対戦
+                </button>
+            </div>
+        </header>
+
+        <!-- メインのリキッドグラスカード（シングルプレイ画面） -->
+        <section id="play-card" class="liquid-glass rounded-[32px] p-6 sm:p-7 flex flex-col gap-6 relative transition-all duration-300">
+            <!-- 問題ヘッダー＆プロンプト -->
+            <div class="flex flex-col items-center text-center gap-2 pt-1">
+                <div class="flex items-center gap-2">
+                    <span id="question-number" class="text-xs font-semibold tracking-[0.22em] text-cyan-200/80 uppercase px-3 py-1 rounded-full bg-white/[0.06] border border-white/10">
+                        Q.01
+                    </span>
+                </div>
+
+                <div class="h-12 flex flex-col items-center justify-center">
+                    <h2 id="prompt-text" class="text-lg sm:text-xl font-medium tracking-wide text-white/95 fade-slide-in">
+                        直感で選んでください
+                    </h2>
+                    <p id="sub-feedback" class="text-xs text-white/50 mt-0.5 h-4 transition-opacity duration-200">
+                        4つのうち1つが正解です
+                    </p>
+                </div>
+            </div>
+
+            <!-- 4択リキッドグラスボタン -->
+            <div id="choices-grid" class="grid grid-cols-2 gap-3.5 sm:gap-4">
+                <button data-index="0" class="choice-btn rounded-2xl h-28 sm:h-32 flex flex-col items-center justify-center gap-1 group focus:outline-none">
+                    <span class="text-3xl sm:text-4xl font-light tracking-wider text-white/95 group-hover:text-white transition-transform duration-200">A</span>
+                    <span class="text-[11px] font-medium tracking-widest text-white/35 uppercase">Key 1</span>
+                </button>
+                <button data-index="1" class="choice-btn rounded-2xl h-28 sm:h-32 flex flex-col items-center justify-center gap-1 group focus:outline-none">
+                    <span class="text-3xl sm:text-4xl font-light tracking-wider text-white/95 group-hover:text-white transition-transform duration-200">B</span>
+                    <span class="text-[11px] font-medium tracking-widest text-white/35 uppercase">Key 2</span>
+                </button>
+                <button data-index="2" class="choice-btn rounded-2xl h-28 sm:h-32 flex flex-col items-center justify-center gap-1 group focus:outline-none">
+                    <span class="text-3xl sm:text-4xl font-light tracking-wider text-white/95 group-hover:text-white transition-transform duration-200">C</span>
+                    <span class="text-[11px] font-medium tracking-widest text-white/35 uppercase">Key 3</span>
+                </button>
+                <button data-index="3" class="choice-btn rounded-2xl h-28 sm:h-32 flex flex-col items-center justify-center gap-1 group focus:outline-none">
+                    <span class="text-3xl sm:text-4xl font-light tracking-wider text-white/95 group-hover:text-white transition-transform duration-200">D</span>
+                    <span class="text-[11px] font-medium tracking-widest text-white/35 uppercase">Key 4</span>
+                </button>
+            </div>
+
+            <!-- 直近の履歴インジケーター（光のドット） -->
+            <div class="flex flex-col items-center gap-2 pt-1">
+                <div id="history-dots" class="flex items-center justify-center gap-2" aria-label="直近の回答履歴">
+                    <!-- JSで10個のドットを生成 -->
+                </div>
+                <p id="skip-hint" class="text-[11px] text-white/35 tracking-wide h-4 transition-opacity duration-200 opacity-0">
+                    タップまたは Enter ですぐ次へ
+                </p>
+            </div>
+        </section>
+
+        <!-- 10問テスト結果サマリーカード（終了時のみ表示） -->
+        <section id="result-card" class="liquid-glass rounded-[32px] p-7 sm:p-8 flex-col items-center text-center gap-5 hidden fade-slide-in">
+            <span class="text-xs font-semibold tracking-[0.22em] text-cyan-200/80 uppercase px-3 py-1 rounded-full bg-white/[0.06] border border-white/10">
+                10問テスト 結果
+            </span>
+
+            <div class="flex flex-col items-center gap-1 my-1">
+                <div class="text-xs text-white/50 tracking-wider">運気ランク</div>
+                <div id="result-rank" class="text-6xl font-bold tracking-tight bg-gradient-to-br from-white via-cyan-200 to-emerald-300 bg-clip-text text-transparent drop-shadow-[0_0_24px_rgba(52,211,153,0.4)]">
+                    S
+                </div>
+                <p id="result-comment" class="text-base font-medium text-white/90 mt-1">
+                    神がかり的な直感です
+                </p>
+            </div>
+
+            <div class="grid grid-cols-2 gap-3 w-full">
+                <div class="liquid-glass-subtle rounded-2xl p-3.5 flex flex-col items-center">
+                    <span class="text-[11px] text-white/50">正解数</span>
+                    <span id="result-score" class="text-2xl font-semibold text-white mt-0.5">0 / 10</span>
+                </div>
+                <div class="liquid-glass-subtle rounded-2xl p-3.5 flex flex-col items-center">
+                    <span class="text-[11px] text-white/50">正答率</span>
+                    <span id="result-rate" class="text-2xl font-semibold text-cyan-200 mt-0.5">0.0%</span>
+                </div>
+            </div>
+
+            <div id="result-dots" class="flex items-center justify-center gap-2 py-1">
+                <!-- 10問の結果ドット -->
+            </div>
+
+            <button id="btn-retry" class="choice-btn w-full py-3.5 rounded-2xl text-sm font-medium tracking-wider text-white mt-1">
+                もう一度挑戦する
+            </button>
+        </section>
+
+        <!-- ========================================== -->
+        <!-- マルチ対戦モード：ロビー画面               -->
+        <!-- ========================================== -->
+        <section id="battle-lobby" class="liquid-glass rounded-[32px] p-6 sm:p-7 flex-col gap-5 hidden fade-slide-in">
+            <div class="flex flex-col items-center text-center gap-1">
+                <span class="text-xs font-semibold tracking-[0.22em] text-cyan-200/80 uppercase px-3 py-1 rounded-full bg-white/[0.06] border border-white/10">
+                    Multi Online Battle
+                </span>
+                <h2 class="text-lg font-medium text-white/95 mt-1">最大5人で交互に対戦</h2>
+                <p class="text-xs text-white/50">同じWi-Fiやスマホ・PC同士でリアルタイム対戦</p>
+            </div>
+
+            <!-- プレイヤー名入力 -->
+            <div class="flex flex-col gap-1.5">
+                <label for="battle-player-name" class="text-xs text-white/60 pl-1">プレイヤー名（任意）</label>
+                <input id="battle-player-name" type="text" maxlength="12" placeholder="未入力なら Player 1〜5"
+                    class="glass-input w-full rounded-2xl px-4 py-3 text-sm text-white placeholder-white/30">
+            </div>
+
+            <!-- ステータスメッセージ / エラー表示 -->
+            <div id="battle-lobby-msg" class="hidden text-xs text-center px-3 py-2 rounded-xl bg-rose-500/15 border border-rose-400/30 text-rose-200"></div>
+
+            <!-- ルームを作成 -->
+            <div class="liquid-glass-subtle rounded-2xl p-4 flex flex-col gap-3">
+                <div class="flex items-center justify-between gap-2">
+                    <span class="text-xs font-semibold tracking-wider text-white/85 shrink-0">ルームを作成</span>
+                    <div class="flex items-center gap-1 bg-white/[0.05] p-1 rounded-full border border-white/10">
+                        <button id="qcount-5" data-qcount="5" class="px-2.5 py-1 rounded-full text-[11px] font-medium bg-white/20 text-white transition-all whitespace-nowrap">
+                            各5問
+                        </button>
+                        <button id="qcount-10" data-qcount="10" class="px-2.5 py-1 rounded-full text-[11px] font-medium text-white/55 hover:text-white/90 transition-all whitespace-nowrap">
+                            各10問
+                        </button>
+                        <button id="qcount-inf" data-qcount="0" class="px-2.5 py-1 rounded-full text-[11px] font-medium text-white/55 hover:text-white/90 transition-all whitespace-nowrap">
+                            無限
+                        </button>
+                    </div>
+                </div>
+                <button id="btn-create-room" class="choice-btn w-full py-3 rounded-xl text-sm font-medium text-white tracking-wide">
+                    ルームコードを発行する
+                </button>
+            </div>
+
+            <!-- ルームに参加 -->
+            <div class="liquid-glass-subtle rounded-2xl p-4 flex flex-col gap-3">
+                <span class="text-xs font-semibold tracking-wider text-white/85">ルームに参加</span>
+                <div class="flex items-center gap-2 w-full">
+                    <input id="input-room-code" type="text" inputmode="numeric" maxlength="4" placeholder="4桁のコード"
+                        class="glass-input flex-1 min-w-0 w-full rounded-xl px-3.5 py-2.5 text-center text-base font-semibold tracking-[0.25em] text-white placeholder-white/30 placeholder:tracking-normal placeholder:font-normal">
+                    <button id="btn-join-room" class="choice-btn shrink-0 whitespace-nowrap px-4 sm:px-5 py-2.5 rounded-xl text-sm font-medium text-white">
+                        参加する
+                    </button>
+                </div>
+            </div>
+        </section>
+
+        <!-- ========================================== -->
+        <!-- マルチ対戦モード：待機ルーム画面           -->
+        <!-- ========================================== -->
+        <section id="battle-waiting" class="liquid-glass rounded-[32px] p-6 sm:p-7 flex-col items-center text-center gap-4 hidden fade-slide-in">
+            <span class="text-xs font-semibold tracking-[0.22em] text-cyan-200/80 uppercase px-3 py-1 rounded-full bg-white/[0.06] border border-white/10">
+                Waiting Room
+            </span>
+
+            <!-- QRコード＆ルームコード -->
+            <div class="flex flex-col items-center gap-2 w-full">
+                <p class="text-xs text-white/55">QRコードを読み取ると自動参加できます</p>
+
+                <!-- 白いクワイエットゾーン付きQRコード -->
+                <div class="bg-white p-2.5 rounded-2xl shadow-[0_12px_32px_rgba(0,0,0,0.45)] my-1">
+                    <div id="waiting-qrcode" class="w-[148px] h-[148px] flex items-center justify-center"></div>
+                </div>
+
+                <!-- 4桁ルームコード -->
+                <div class="flex items-center gap-2 mt-0.5">
+                    <span class="text-[11px] text-white/45 tracking-wider uppercase">CODE</span>
+                    <div id="waiting-room-code" class="text-3xl font-bold tracking-[0.2em] text-white pl-[0.2em] drop-shadow-[0_0_18px_rgba(103,232,249,0.45)] tabular-nums">
+                        0000
+                    </div>
+                </div>
+
+                <!-- リンクコピー＆コードコピー -->
+                <div class="flex items-center justify-center gap-2 w-full mt-1">
+                    <button id="btn-copy-link" class="glass-action-btn flex-1 min-w-0 px-3 py-2 rounded-full text-xs font-medium text-cyan-200 flex items-center justify-center gap-1.5 whitespace-nowrap">
+                        <svg class="w-3.5 h-3.5 shrink-0" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2">
+                            <path stroke-linecap="round" stroke-linejoin="round" d="M13.828 10.172a4 4 0 00-5.656 0l-4 4a4 4 0 105.656 5.656l1.102-1.101m-.758-4.899a4 4 0 005.656 0l4-4a4 4 0 00-5.656-5.656l-1.1 1.1" />
+                        </svg>
+                        <span id="copy-link-label" class="truncate">参加リンクをコピー</span>
+                    </button>
+                    <button id="btn-copy-code" class="glass-action-btn shrink-0 px-3.5 py-2 rounded-full text-xs font-medium text-white/85 flex items-center justify-center gap-1.5 whitespace-nowrap">
+                        <svg class="w-3.5 h-3.5 shrink-0" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2">
+                            <path stroke-linecap="round" stroke-linejoin="round" d="M8 16H6a2 2 0 01-2-2V6a2 2 0 012-2h8a2 2 0 012 2v2m-6 12h8a2 2 0 002-2v-8a2 2 0 00-2-2h-8a2 2 0 00-2 2v8a2 2 0 002 2z" />
+                        </svg>
+                        <span id="copy-code-label">コードコピー</span>
+                    </button>
+                </div>
+
+                <!-- ローカル環境（localhost / file://）向け接続先URL補助パネル -->
+                <div id="local-qr-helper" class="hidden w-full mt-1.5 text-left liquid-glass-subtle rounded-2xl p-3 flex flex-col gap-2 border-amber-300/25">
+                    <p class="text-[11px] text-amber-200/90 leading-relaxed">
+                        ローカル環境で開いているため、スマホから読み取るにはPCのLAN IPや公開URLを指定してください。
+                    </p>
+                    <div class="flex items-center gap-1.5 w-full">
+                        <input id="input-local-base-url" type="text" placeholder="例: 192.168.11.5 または http://..."
+                            class="glass-input flex-1 min-w-0 w-full rounded-xl px-3 py-1.5 text-xs text-white placeholder-white/35">
+                        <button id="btn-apply-local-url" class="glass-action-btn shrink-0 whitespace-nowrap px-3 py-1.5 rounded-xl text-[11px] font-medium text-cyan-200">
+                            QR更新
+                        </button>
+                    </div>
+                </div>
+            </div>
+
+            <!-- 参加メンバー一覧 -->
+            <div class="w-full liquid-glass-subtle rounded-2xl p-3.5 flex flex-col gap-2.5 text-left">
+                <div class="flex items-center justify-between">
+                    <span id="waiting-member-count" class="text-xs font-semibold text-white/85">参加メンバー (1 / 5人)</span>
+                    <span id="waiting-qcount-badge" class="text-[10px] px-2 py-0.5 rounded-full bg-white/[0.08] text-cyan-200/90 border border-white/10">各5問</span>
+                </div>
+                <div id="waiting-members-list" class="flex flex-col gap-1.5">
+                    <!-- JSで動的に生成 -->
+                </div>
+            </div>
+
+            <!-- 待機ルーム内でのプレイヤー名変更 -->
+            <div class="w-full flex items-center gap-2">
+                <input id="waiting-name-input" type="text" maxlength="12" placeholder="あなたの名前を変更"
+                    class="glass-input flex-1 min-w-0 w-full rounded-xl px-3.5 py-2 text-xs text-white placeholder-white/35">
+                <button id="btn-update-waiting-name" class="glass-action-btn shrink-0 whitespace-nowrap px-3.5 py-2 rounded-xl text-xs font-medium text-white/90">
+                    名前変更
+                </button>
+            </div>
+
+            <!-- ホスト用開始ボタン / ゲスト用待機メッセージ -->
+            <div class="w-full flex flex-col gap-2 pt-1">
+                <button id="btn-start-battle" class="hidden choice-btn w-full py-3.5 rounded-2xl text-sm font-medium tracking-wide text-white disabled:opacity-45 disabled:cursor-not-allowed">
+                    あと1人以上必要です
+                </button>
+                <div id="guest-waiting-indicator" class="hidden flex items-center justify-center gap-2.5 text-xs text-white/75 py-2.5 pulse-glow">
+                    <span class="w-2 h-2 rounded-full bg-cyan-300 shadow-[0_0_10px_rgba(103,232,249,0.9)]"></span>
+                    <span>ホストの開始を待っています...</span>
+                </div>
+                <button id="btn-cancel-room" class="glass-action-btn w-full py-2.5 rounded-xl text-xs text-white/65 hover:text-white">
+                    退出してロビーへ戻る
+                </button>
+            </div>
+        </section>
+
+        <!-- ========================================== -->
+        <!-- マルチ対戦モード：プレイ画面               -->
+        <!-- ========================================== -->
+        <section id="battle-play" class="liquid-glass rounded-[32px] p-5 sm:p-6 flex-col gap-4 hidden fade-slide-in">
+            <!-- プレイヤーカード一覧（2〜5人動的グリッド） -->
+            <div id="battle-players-grid" class="grid grid-cols-2 gap-2.5">
+                <!-- JSで動的に生成 -->
+            </div>
+
+            <!-- 進行状況＆ターン案内 -->
+            <div class="flex flex-col items-center text-center gap-1">
+                <span id="battle-progress" class="text-[11px] font-semibold tracking-[0.18em] text-cyan-200/85 uppercase px-3 py-1 rounded-full bg-white/[0.06] border border-white/10">
+                    合計 1 / 10 問目
+                </span>
+                <div class="min-h-[44px] flex flex-col items-center justify-center">
+                    <h2 id="battle-prompt" class="text-base sm:text-lg font-medium tracking-wide text-white/95">
+                        あなたのターン！直感で選んでください
+                    </h2>
+                    <p id="battle-sub-feedback" class="text-xs text-white/55 mt-0.5 h-4">
+                        4つのうち1つが正解です
+                    </p>
+                </div>
+            </div>
+
+            <!-- 4択リキッドグラスボタン（対戦用） -->
+            <div id="battle-choices-grid" class="grid grid-cols-2 gap-3 sm:gap-3.5">
+                <button data-index="0" class="choice-btn rounded-2xl h-24 sm:h-28 flex flex-col items-center justify-center gap-1 group focus:outline-none">
+                    <span class="text-3xl font-light tracking-wider text-white/95">A</span>
+                    <span class="text-[10px] font-medium tracking-widest text-white/35 uppercase">Key 1</span>
+                </button>
+                <button data-index="1" class="choice-btn rounded-2xl h-24 sm:h-28 flex flex-col items-center justify-center gap-1 group focus:outline-none">
+                    <span class="text-3xl font-light tracking-wider text-white/95">B</span>
+                    <span class="text-[10px] font-medium tracking-widest text-white/35 uppercase">Key 2</span>
+                </button>
+                <button data-index="2" class="choice-btn rounded-2xl h-24 sm:h-28 flex flex-col items-center justify-center gap-1 group focus:outline-none">
+                    <span class="text-3xl font-light tracking-wider text-white/95">C</span>
+                    <span class="text-[10px] font-medium tracking-widest text-white/35 uppercase">Key 3</span>
+                </button>
+                <button data-index="3" class="choice-btn rounded-2xl h-24 sm:h-28 flex flex-col items-center justify-center gap-1 group focus:outline-none">
+                    <span class="text-3xl font-light tracking-wider text-white/95">D</span>
+                    <span class="text-[10px] font-medium tracking-widest text-white/35 uppercase">Key 4</span>
+                </button>
+            </div>
+
+            <!-- 無限モード終了ボタン＆退出リンク -->
+            <div class="flex flex-col items-center gap-2.5 pt-1">
+                <button id="btn-finish-infinite" class="hidden glass-action-btn w-full py-2.5 rounded-xl text-xs font-medium text-cyan-200 hover:text-white tracking-wide">
+                    対戦を終了して結果を見る
+                </button>
+                <button id="btn-leave-battle" class="text-[11px] text-white/35 hover:text-white/75 transition-colors">
+                    対戦を終了してロビーへ戻る
+                </button>
+            </div>
+        </section>
+
+        <!-- ========================================== -->
+        <!-- マルチ対戦モード：リザルト画面             -->
+        <!-- ========================================== -->
+        <section id="battle-result" class="liquid-glass rounded-[32px] p-6 sm:p-7 flex-col items-center text-center gap-5 hidden fade-slide-in">
+            <span class="text-xs font-semibold tracking-[0.22em] text-cyan-200/80 uppercase px-3 py-1 rounded-full bg-white/[0.06] border border-white/10">
+                Battle Result
+            </span>
+
+            <div class="flex flex-col items-center gap-1">
+                <div id="battle-result-title" class="text-4xl sm:text-5xl font-bold tracking-wider bg-gradient-to-br from-amber-200 via-emerald-300 to-cyan-300 bg-clip-text text-transparent drop-shadow-[0_0_24px_rgba(52,211,153,0.4)]">
+                    1ST PLACE!
+                </div>
+                <p id="battle-result-subtitle" class="text-sm text-white/80 mt-1">
+                    見事な直感力で1位に輝きました！
+                </p>
+            </div>
+
+            <!-- 全員ランキングリスト -->
+            <div id="battle-ranking-list" class="flex flex-col gap-2.5 w-full text-left">
+                <!-- JSで動的に生成 -->
+            </div>
+
+            <div class="flex flex-col gap-2.5 w-full mt-1">
+                <button id="btn-battle-rematch" class="choice-btn w-full py-3.5 rounded-2xl text-sm font-medium tracking-wider text-white">
+                    同じメンバーでもう一度対戦
+                </button>
+                <button id="btn-battle-lobby" class="glass-action-btn w-full py-2.5 rounded-xl text-xs text-white/70 hover:text-white">
+                    ロビーに戻る
+                </button>
+            </div>
+        </section>
+
+        <!-- シンプルな統計パネル（シングルプレイ用） -->
+        <section id="stats-panel" class="liquid-glass-subtle rounded-3xl p-4 sm:p-5 flex flex-col gap-3.5">
+            <div class="grid grid-cols-3 gap-2 text-center divide-x divide-white/10">
+                <!-- 正解 / 回答数 -->
+                <div class="flex flex-col items-center px-1">
+                    <span class="text-[11px] text-white/45 tracking-wide">正解 / 回答</span>
+                    <div class="text-base sm:text-lg font-semibold text-white/95 mt-0.5 tabular-nums">
+                        <span id="stat-correct">0</span><span class="text-white/40 text-sm font-normal"> / </span><span id="stat-total" class="text-white/75 text-sm font-normal">0</span>
+                    </div>
+                </div>
+
+                <!-- 正答率 -->
+                <div class="flex flex-col items-center px-1">
+                    <span class="text-[11px] text-white/45 tracking-wide">正答率</span>
+                    <span id="stat-rate" class="text-base sm:text-lg font-semibold text-cyan-200 mt-0.5 tabular-nums">--.-%</span>
+                </div>
+
+                <!-- 連続正解 -->
+                <div class="flex flex-col items-center px-1">
+                    <span class="text-[11px] text-white/45 tracking-wide">連続正解</span>
+                    <div class="text-base sm:text-lg font-semibold text-emerald-300 mt-0.5 tabular-nums">
+                        <span id="stat-streak">0</span><span class="text-[11px] text-white/40 font-normal ml-1">(最高 <span id="stat-best">0</span>)</span>
+                    </div>
+                </div>
+            </div>
+
+            <!-- 期待値との比較バー -->
+            <div class="flex items-center justify-between text-xs pt-2 border-t border-white/10">
+                <span class="text-white/45">期待値 25.0% との比較</span>
+                <span id="stat-badge" class="font-medium text-white/60 px-2.5 py-0.5 rounded-full bg-white/[0.06] border border-white/10">
+                    データ計測中
+                </span>
+            </div>
+        </section>
+
+    </main>
+
+    <script>
+        /**
+         * Web Audio API を用いたガラス風の控えめな効果音ジェネレーター
+         */
+        class SoundEngine {
+            constructor() {
+                this.enabled = true;
+                this.ctx = null;
+            }
+
+            ensureContext() {
+                if (!this.enabled) return null;
+                if (!this.ctx) {
+                    const AudioCtx = window.AudioContext || window.webkitAudioContext;
+                    if (AudioCtx) {
+                        this.ctx = new AudioCtx();
+                    }
+                }
+                if (this.ctx && this.ctx.state === 'suspended') {
+                    this.ctx.resume().catch(() => {});
+                }
+                return this.ctx;
+            }
+
+            playTone(freq, duration, type = 'sine', volume = 0.08, delay = 0) {
+                const ctx = this.ensureContext();
+                if (!ctx) return;
+                const now = ctx.currentTime + delay;
+                const osc = ctx.createOscillator();
+                const gain = ctx.createGain();
+
+                osc.type = type;
+                osc.frequency.setValueAtTime(freq, now);
+
+                gain.gain.setValueAtTime(0.0001, now);
+                gain.gain.exponentialRampToValueAtTime(volume, now + 0.015);
+                gain.gain.exponentialRampToValueAtTime(0.0001, now + duration);
+
+                osc.connect(gain);
+                gain.connect(ctx.destination);
+                osc.start(now);
+                osc.stop(now + duration + 0.02);
+            }
+
+            playClick() {
+                this.playTone(680, 0.07, 'sine', 0.05);
+            }
+
+            playCorrect() {
+                this.playTone(587.33, 0.22, 'sine', 0.09, 0);      // D5
+                this.playTone(880.00, 0.32, 'sine', 0.08, 0.07);   // A5
+                this.playTone(1174.66, 0.4, 'triangle', 0.05, 0.14); // D6
+            }
+
+            playWrong() {
+                this.playTone(260, 0.18, 'triangle', 0.07, 0);
+                this.playTone(195, 0.28, 'sine', 0.07, 0.08);
+            }
+
+            playTurnChange() {
+                this.playTone(523.25, 0.14, 'sine', 0.05, 0);      // C5
+                this.playTone(659.25, 0.18, 'sine', 0.05, 0.06);   // E5
+            }
+
+            playWin() {
+                const notes = [523.25, 659.25, 783.99, 1046.50];
+                notes.forEach((n, i) => {
+                    this.playTone(n, 0.38, 'sine', 0.08, i * 0.085);
+                });
+            }
+        }
+
+        const sound = new SoundEngine();
+        const LABELS = ['A', 'B', 'C', 'D'];
+
+        // DOM要素参照
+        const els = {
+            // ヘッダー・モード切替
+            btnSound: document.getElementById('btn-sound'),
+            iconSoundOn: document.getElementById('icon-sound-on'),
+            iconSoundOff: document.getElementById('icon-sound-off'),
+            btnReset: document.getElementById('btn-reset'),
+            segmentPill: document.getElementById('segment-pill'),
+            modeEndless: document.getElementById('mode-endless'),
+            modeTest: document.getElementById('mode-test'),
+            modeBattle: document.getElementById('mode-battle'),
+
+            // シングルプレイ
+            playCard: document.getElementById('play-card'),
+            questionNumber: document.getElementById('question-number'),
+            promptText: document.getElementById('prompt-text'),
+            subFeedback: document.getElementById('sub-feedback'),
+            choiceBtns: Array.from(document.querySelectorAll('#choices-grid .choice-btn')),
+            historyDots: document.getElementById('history-dots'),
+            skipHint: document.getElementById('skip-hint'),
+
+            // 10問テスト結果
+            resultCard: document.getElementById('result-card'),
+            resultRank: document.getElementById('result-rank'),
+            resultComment: document.getElementById('result-comment'),
+            resultScore: document.getElementById('result-score'),
+            resultRate: document.getElementById('result-rate'),
+            resultDots: document.getElementById('result-dots'),
+            btnRetry: document.getElementById('btn-retry'),
+
+            // 統計パネル
+            statsPanel: document.getElementById('stats-panel'),
+            statCorrect: document.getElementById('stat-correct'),
+            statTotal: document.getElementById('stat-total'),
+            statRate: document.getElementById('stat-rate'),
+            statStreak: document.getElementById('stat-streak'),
+            statBest: document.getElementById('stat-best'),
+            statBadge: document.getElementById('stat-badge'),
+
+            // マルチ対戦：ロビー＆待機
+            battleLobby: document.getElementById('battle-lobby'),
+            battleWaiting: document.getElementById('battle-waiting'),
+            battlePlay: document.getElementById('battle-play'),
+            battleResult: document.getElementById('battle-result'),
+            battlePlayerName: document.getElementById('battle-player-name'),
+            battleLobbyMsg: document.getElementById('battle-lobby-msg'),
+            qcount5: document.getElementById('qcount-5'),
+            qcount10: document.getElementById('qcount-10'),
+            qcountInf: document.getElementById('qcount-inf'),
+            btnCreateRoom: document.getElementById('btn-create-room'),
+            inputRoomCode: document.getElementById('input-room-code'),
+            btnJoinRoom: document.getElementById('btn-join-room'),
+            waitingQrcode: document.getElementById('waiting-qrcode'),
+            waitingRoomCode: document.getElementById('waiting-room-code'),
+            btnCopyLink: document.getElementById('btn-copy-link'),
+            copyLinkLabel: document.getElementById('copy-link-label'),
+            btnCopyCode: document.getElementById('btn-copy-code'),
+            copyCodeLabel: document.getElementById('copy-code-label'),
+            localQrHelper: document.getElementById('local-qr-helper'),
+            inputLocalBaseUrl: document.getElementById('input-local-base-url'),
+            btnApplyLocalUrl: document.getElementById('btn-apply-local-url'),
+            waitingMemberCount: document.getElementById('waiting-member-count'),
+            waitingQcountBadge: document.getElementById('waiting-qcount-badge'),
+            waitingMembersList: document.getElementById('waiting-members-list'),
+            waitingNameInput: document.getElementById('waiting-name-input'),
+            btnUpdateWaitingName: document.getElementById('btn-update-waiting-name'),
+            btnStartBattle: document.getElementById('btn-start-battle'),
+            guestWaitingIndicator: document.getElementById('guest-waiting-indicator'),
+            btnCancelRoom: document.getElementById('btn-cancel-room'),
+
+            // マルチ対戦：プレイ＆リザルト
+            battlePlayersGrid: document.getElementById('battle-players-grid'),
+            battleProgress: document.getElementById('battle-progress'),
+            battlePrompt: document.getElementById('battle-prompt'),
+            battleSubFeedback: document.getElementById('battle-sub-feedback'),
+            battleChoiceBtns: Array.from(document.querySelectorAll('#battle-choices-grid .choice-btn')),
+            btnFinishInfinite: document.getElementById('btn-finish-infinite'),
+            btnLeaveBattle: document.getElementById('btn-leave-battle'),
+            battleResultTitle: document.getElementById('battle-result-title'),
+            battleResultSubtitle: document.getElementById('battle-result-subtitle'),
+            battleRankingList: document.getElementById('battle-ranking-list'),
+            btnBattleRematch: document.getElementById('btn-battle-rematch'),
+            btnBattleLobby: document.getElementById('btn-battle-lobby')
+        };
+
+        // シングルプレイの状態管理
+        const state = {
+            mode: 'endless', // 'endless' | 'test' | 'battle'
+            questionNumber: 1,
+            correctAnswer: 0,
+            isRevealing: false,
+            autoNextTimer: null,
+            correctCount: 0,
+            totalCount: 0,
+            streak: 0,
+            bestStreak: 0,
+            history: []
+        };
+
+        // マルチ対戦の状態管理（ホスト権威型 PeerJS スター型トポロジー）
+        const MAX_PLAYERS = 5;
+        const PEER_PREFIX = 'iq-glass-';
+        const STORAGE_NAME_KEY = 'intuition_player_name';
+        const STORAGE_LOCAL_URL_KEY = 'intuition_local_base_url';
+        const PEER_CONFIG = {
+            config: {
+                iceServers: [
+                    { urls: 'stun:stun.l.google.com:19302' },
+                    { urls: 'stun:stun1.l.google.com:19302' },
+                    { urls: 'stun:stun2.l.google.com:19302' }
+                ]
+            }
+        };
+
+        const battle = {
+            questionsPerPlayer: 5, // 5, 10, または 0 (無限)
+            roomCode: null,
+            isHost: false,
+            myId: null,
+            peer: null,
+            conns: new Map(), // ホスト用: playerId -> DataConnection
+            hostConn: null,   // ゲスト用: ホストへの DataConnection
+            roomData: null,
+            nextTurnTimer: null,
+            connectTimeout: null,
+            lastActionId: 0,
+            lastTurnKey: '',
+            hasPlayedFinishSound: false,
+            lastQrUrl: ''
+        };
+
+        // 偏りの少ないランダム正解生成（0〜3）
+        function pickRandomAnswer() {
+            if (window.crypto && window.crypto.getRandomValues) {
+                const arr = new Uint32Array(1);
+                window.crypto.getRandomValues(arr);
+                return arr[0] % 4;
+            }
+            return Math.floor(Math.random() * 4);
+        }
+
+        // ==========================================
+        // シングルプレイ（エンドレス / 10問テスト）
+        // ==========================================
+        function renderHistoryDots() {
+            els.historyDots.innerHTML = '';
+            const recent = state.history.slice(-10);
+            for (let i = 0; i < 10; i++) {
+                const dot = document.createElement('div');
+                dot.className = 'history-dot w-2.5 h-2.5 rounded-full ';
+                if (i < recent.length) {
+                    dot.className += recent[i] ? 'dot-correct' : 'dot-wrong';
+                } else {
+                    dot.className += 'dot-empty';
+                }
+                els.historyDots.appendChild(dot);
+            }
+        }
+
+        function updateStats() {
+            els.statCorrect.textContent = state.correctCount;
+            els.statTotal.textContent = state.totalCount;
+            els.statStreak.textContent = state.streak;
+            els.statBest.textContent = state.bestStreak;
+
+            if (state.totalCount === 0) {
+                els.statRate.textContent = '--.-%';
+                els.statBadge.textContent = 'データ計測中';
+                els.statBadge.className = 'font-medium text-white/60 px-2.5 py-0.5 rounded-full bg-white/[0.06] border border-white/10';
+                return;
+            }
+
+            const rate = (state.correctCount / state.totalCount) * 100;
+            const diff = rate - 25.0;
+            els.statRate.textContent = `${rate.toFixed(1)}%`;
+
+            if (diff >= 10) {
+                els.statBadge.textContent = `絶好調 (+${diff.toFixed(1)}%)`;
+                els.statBadge.className = 'font-medium text-emerald-200 px-2.5 py-0.5 rounded-full bg-emerald-500/20 border border-emerald-400/35';
+            } else if (diff >= 0) {
+                els.statBadge.textContent = `期待値以上 (+${diff.toFixed(1)}%)`;
+                els.statBadge.className = 'font-medium text-cyan-200 px-2.5 py-0.5 rounded-full bg-cyan-500/20 border border-cyan-400/35';
+            } else {
+                els.statBadge.textContent = `期待値未満 (${diff.toFixed(1)}%)`;
+                els.statBadge.className = 'font-medium text-rose-200 px-2.5 py-0.5 rounded-full bg-rose-500/15 border border-rose-400/30';
+            }
+        }
+
+        function loadNextQuestion() {
+            clearTimeout(state.autoNextTimer);
+            state.isRevealing = false;
+            state.correctAnswer = pickRandomAnswer();
+
+            const qLabel = state.mode === 'test'
+                ? `Q.${String(state.questionNumber).padStart(2, '0')} / 10`
+                : `Q.${String(state.questionNumber).padStart(2, '0')}`;
+            els.questionNumber.textContent = qLabel;
+
+            els.promptText.textContent = '直感で選んでください';
+            els.promptText.className = 'text-lg sm:text-xl font-medium tracking-wide text-white/95 fade-slide-in';
+            els.subFeedback.textContent = '4つのうち1つが正解です';
+            els.subFeedback.className = 'text-xs text-white/50 mt-0.5 h-4 transition-opacity duration-200';
+            els.skipHint.classList.add('opacity-0');
+
+            els.choiceBtns.forEach(btn => {
+                btn.disabled = false;
+                btn.classList.remove('is-correct', 'is-wrong', 'is-reveal-correct', 'is-dimmed');
+            });
+        }
+
+        function showTestResult() {
+            els.playCard.classList.add('hidden');
+            els.resultCard.classList.remove('hidden');
+            els.resultCard.classList.add('flex');
+
+            const score = state.correctCount;
+            const rate = (score / 10) * 100;
+            els.resultScore.textContent = `${score} / 10`;
+            els.resultRate.textContent = `${rate.toFixed(1)}%`;
+
+            let rank = 'C';
+            let comment = '次は直感が冴えるはずです';
+            if (score >= 7) {
+                rank = 'SS';
+                comment = '神がかり的な直感力です！';
+            } else if (score >= 5) {
+                rank = 'S';
+                comment = '研ぎ澄まされた素晴らしい勘です';
+            } else if (score >= 4) {
+                rank = 'A';
+                comment = '期待値を大きく上回る好成績！';
+            } else if (score >= 3) {
+                rank = 'B';
+                comment = '平均以上の安定した直感です';
+            }
+
+            els.resultRank.textContent = rank;
+            els.resultComment.textContent = comment;
+
+            els.resultDots.innerHTML = '';
+            state.history.forEach(isCorrect => {
+                const dot = document.createElement('div');
+                dot.className = `w-3 h-3 rounded-full ${isCorrect ? 'dot-correct' : 'dot-wrong'}`;
+                els.resultDots.appendChild(dot);
+            });
+
+            if (score >= 4) {
+                sound.playWin();
+            }
+        }
+
+        function proceedFromReveal() {
+            if (!state.isRevealing) return;
+            clearTimeout(state.autoNextTimer);
+            if (state.mode === 'test' && state.totalCount >= 10) {
+                state.isRevealing = false;
+                showTestResult();
+            } else {
+                state.questionNumber += 1;
+                loadNextQuestion();
+            }
+        }
+
+        function handleSingleSelect(selectedIndex) {
+            if (state.isRevealing || state.mode === 'battle') return;
+            state.isRevealing = true;
+
+            const isCorrect = selectedIndex === state.correctAnswer;
+            state.totalCount += 1;
+            state.history.push(isCorrect);
+
+            if (isCorrect) {
+                state.correctCount += 1;
+                state.streak += 1;
+                if (state.streak > state.bestStreak) {
+                    state.bestStreak = state.streak;
+                }
+                sound.playCorrect();
+                els.promptText.textContent = '正解！直感が冴えています';
+                els.promptText.className = 'text-lg sm:text-xl font-semibold tracking-wide text-emerald-300 drop-shadow-[0_0_12px_rgba(52,211,153,0.5)]';
+                els.subFeedback.textContent = state.streak >= 2 ? `${state.streak} 連続正解中！` : 'お見事です';
+                els.subFeedback.className = 'text-xs text-emerald-200/80 mt-0.5 h-4';
+            } else {
+                state.streak = 0;
+                sound.playWrong();
+                els.promptText.textContent = '惜しい…はずれ';
+                els.promptText.className = 'text-lg sm:text-xl font-medium tracking-wide text-rose-300';
+                els.subFeedback.textContent = `正解は ${LABELS[state.correctAnswer]} でした`;
+                els.subFeedback.className = 'text-xs text-white/60 mt-0.5 h-4';
+            }
+
+            els.choiceBtns.forEach((btn, idx) => {
+                btn.disabled = true;
+                if (idx === selectedIndex) {
+                    btn.classList.add(isCorrect ? 'is-correct' : 'is-wrong');
+                } else if (idx === state.correctAnswer) {
+                    btn.classList.add('is-reveal-correct');
+                } else {
+                    btn.classList.add('is-dimmed');
+                }
+            });
+
+            renderHistoryDots();
+            updateStats();
+            els.skipHint.classList.remove('opacity-0');
+
+            state.autoNextTimer = setTimeout(() => {
+                proceedFromReveal();
+            }, 1150);
+        }
+
+        function resetSingleGame() {
+            clearTimeout(state.autoNextTimer);
+            state.questionNumber = 1;
+            state.correctCount = 0;
+            state.totalCount = 0;
+            state.streak = 0;
+            state.bestStreak = 0;
+            state.history = [];
+            state.isRevealing = false;
+
+            els.resultCard.classList.add('hidden');
+            els.resultCard.classList.remove('flex');
+            els.playCard.classList.remove('hidden');
+
+            renderHistoryDots();
+            updateStats();
+            loadNextQuestion();
+        }
+
+        // ==========================================
+        // モード切替
+        // ==========================================
+        function switchMode(newMode) {
+            if (state.mode === newMode) return;
+            sound.playClick();
+            state.mode = newMode;
+
+            const modeIndex = newMode === 'endless' ? 0 : newMode === 'test' ? 1 : 2;
+            els.segmentPill.style.transform = `translateX(${modeIndex * 100}%)`;
+
+            const tabs = [
+                { el: els.modeEndless, id: 'endless' },
+                { el: els.modeTest, id: 'test' },
+                { el: els.modeBattle, id: 'battle' }
+            ];
+            tabs.forEach(t => {
+                const active = t.id === newMode;
+                t.el.setAttribute('aria-selected', String(active));
+                t.el.className = active
+                    ? 'relative z-10 flex-1 py-1.5 text-xs font-medium text-white transition-colors duration-200 text-center rounded-full'
+                    : 'relative z-10 flex-1 py-1.5 text-xs font-medium text-white/60 hover:text-white/90 transition-colors duration-200 text-center rounded-full';
+            });
+
+            if (newMode === 'battle') {
+                clearTimeout(state.autoNextTimer);
+                els.playCard.classList.add('hidden');
+                els.resultCard.classList.add('hidden');
+                els.resultCard.classList.remove('flex');
+                els.statsPanel.classList.add('hidden');
+
+                if (battle.roomData) {
+                    renderBattleState(battle.roomData);
+                } else {
+                    showBattleScreen('lobby');
+                }
+            } else {
+                hideAllBattleScreens();
+                els.statsPanel.classList.remove('hidden');
+                resetSingleGame();
+            }
+        }
+
+        // ==========================================
+        // マルチ対戦モード（PeerJS / WebRTC P2P 同期）
+        // ==========================================
+        function hideAllBattleScreens() {
+            [els.battleLobby, els.battleWaiting, els.battlePlay, els.battleResult].forEach(el => {
+                el.classList.add('hidden');
+                el.classList.remove('flex');
+            });
+        }
+
+        function showBattleScreen(screen) {
+            hideAllBattleScreens();
+            const map = {
+                lobby: els.battleLobby,
+                waiting: els.battleWaiting,
+                playing: els.battlePlay,
+                finished: els.battleResult
+            };
+            const target = map[screen] || els.battleLobby;
+            target.classList.remove('hidden');
+            target.classList.add('flex');
+        }
+
+        function showLobbyMsg(msg, isInfo = false) {
+            if (!msg) {
+                els.battleLobbyMsg.classList.add('hidden');
+                return;
+            }
+            els.battleLobbyMsg.textContent = msg;
+            els.battleLobbyMsg.className = isInfo
+                ? 'text-xs text-center px-3 py-2 rounded-xl bg-cyan-500/15 border border-cyan-400/30 text-cyan-200'
+                : 'text-xs text-center px-3 py-2 rounded-xl bg-rose-500/15 border border-rose-400/30 text-rose-200';
+            els.battleLobbyMsg.classList.remove('hidden');
+        }
+
+        function renderMiniDots(container, history, maxCount = 10) {
+            container.innerHTML = '';
+            const recent = (history || []).slice(-maxCount);
+            recent.forEach(isCorrect => {
+                const dot = document.createElement('div');
+                dot.className = `w-1.5 h-1.5 rounded-full ${isCorrect ? 'dot-correct' : 'dot-wrong'}`;
+                container.appendChild(dot);
+            });
+        }
+
+        function copyTextFallback(text) {
+            const textarea = document.createElement('textarea');
+            textarea.value = text;
+            textarea.style.position = 'fixed';
+            textarea.style.opacity = '0';
+            document.body.appendChild(textarea);
+            textarea.select();
+            let ok = false;
+            try {
+                ok = document.execCommand('copy');
+            } catch (e) {
+                ok = false;
+            }
+            document.body.removeChild(textarea);
+            return ok;
+        }
+
+        // ローカル環境（localhost / 127.0.0.1 / ::1 / file://）かどうか判定
+        function isLocalOnlyOrigin() {
+            const proto = window.location.protocol;
+            const host = window.location.hostname;
+            return proto === 'file:' || host === 'localhost' || host === '127.0.0.1' || host === '::1';
+        }
+
+        // 参加用URLを構築
+        function buildShareUrl(code) {
+            const savedBase = (localStorage.getItem(STORAGE_LOCAL_URL_KEY) || '').trim();
+            if (isLocalOnlyOrigin() && savedBase) {
+                let normalized = savedBase;
+                if (!/^https?:\/\//i.test(normalized)) {
+                    const port = window.location.port ? `:${window.location.port}` : ':8000';
+                    const fileName = window.location.pathname.split('/').pop() || 'intuition_quiz.html';
+                    const path = window.location.protocol === 'file:'
+                        ? '/' + fileName
+                        : window.location.pathname;
+                    normalized = `http://${normalized}${port}${path}`;
+                }
+                try {
+                    const urlObj = new URL(normalized);
+                    urlObj.searchParams.set('room', code);
+                    return urlObj.toString();
+                } catch (e) {
+                    const sep = normalized.includes('?') ? '&' : '?';
+                    return `${normalized}${sep}room=${code}`;
+                }
+            }
+
+            try {
+                const urlObj = new URL(window.location.href);
+                urlObj.searchParams.set('room', code);
+                return urlObj.toString();
+            } catch (e) {
+                const base = window.location.href.split('?')[0];
+                return `${base}?room=${code}`;
+            }
+        }
+
+        // QRコードを描画・更新
+        function renderWaitingQR(code) {
+            if (!code) return;
+            const isLocal = isLocalOnlyOrigin();
+            els.localQrHelper.classList.toggle('hidden', !isLocal);
+            if (isLocal && !els.inputLocalBaseUrl.value) {
+                const saved = localStorage.getItem(STORAGE_LOCAL_URL_KEY) || '';
+                if (saved) els.inputLocalBaseUrl.value = saved;
+            }
+
+            const shareUrl = buildShareUrl(code);
+            if (battle.lastQrUrl === shareUrl && els.waitingQrcode.children.length > 0) {
+                return;
+            }
+            battle.lastQrUrl = shareUrl;
+            els.waitingQrcode.innerHTML = '';
+
+            if (typeof QRCode !== 'undefined') {
+                new QRCode(els.waitingQrcode, {
+                    text: shareUrl,
+                    width: 148,
+                    height: 148,
+                    colorDark: '#060913',
+                    colorLight: '#ffffff',
+                    correctLevel: QRCode.CorrectLevel.M
+                });
+            } else {
+                els.waitingQrcode.innerHTML = '<span class="text-[11px] text-slate-600 p-2">QR読込エラー</span>';
+            }
+        }
+
+        function copyRoomCode() {
+            if (!battle.roomCode) return;
+            sound.playClick();
+            const ok = copyTextFallback(battle.roomCode);
+            els.copyCodeLabel.textContent = ok ? 'コピー完了!' : 'コピー失敗';
+            setTimeout(() => {
+                els.copyCodeLabel.textContent = 'コードコピー';
+            }, 1800);
+        }
+
+        function copyShareLink() {
+            if (!battle.roomCode) return;
+            sound.playClick();
+            const url = buildShareUrl(battle.roomCode);
+            const ok = copyTextFallback(url);
+            els.copyLinkLabel.textContent = ok ? 'リンクをコピーしました!' : 'コピー失敗';
+            setTimeout(() => {
+                els.copyLinkLabel.textContent = '参加リンクをコピー';
+            }, 1800);
+        }
+
+        // URLから ?room=XXXX をクリーンに除去
+        function clearRoomQueryParam() {
+            try {
+                const urlObj = new URL(window.location.href);
+                if (urlObj.searchParams.has('room')) {
+                    urlObj.searchParams.delete('room');
+                    window.history.replaceState({}, '', urlObj.toString());
+                }
+            } catch (e) {}
+        }
+
+        // Peer接続の安全なクリーンアップ
+        function destroyPeer() {
+            clearTimeout(battle.nextTurnTimer);
+            clearTimeout(battle.connectTimeout);
+            battle.conns.forEach(conn => {
+                try { conn.close(); } catch (e) {}
+            });
+            battle.conns.clear();
+            if (battle.hostConn) {
+                try { battle.hostConn.close(); } catch (e) {}
+                battle.hostConn = null;
+            }
+            if (battle.peer) {
+                try { battle.peer.destroy(); } catch (e) {}
+                battle.peer = null;
+            }
+        }
+
+        // ホストから全ゲストへ最新状態をブロードキャストし、自身のUIも更新
+        function syncStateFromHost() {
+            if (!battle.isHost || !battle.roomData) return;
+            const payload = { type: 'state', data: battle.roomData };
+            battle.conns.forEach(conn => {
+                if (conn && conn.open) {
+                    try { conn.send(payload); } catch (e) {}
+                }
+            });
+            if (state.mode === 'battle') {
+                renderBattleState(battle.roomData);
+            }
+        }
+
+        // 接続中の次のプレイヤーインデックスを探す
+        function findNextConnectedIndex(players, fromIndex) {
+            const len = players.length;
+            for (let step = 1; step <= len; step++) {
+                const idx = (fromIndex + step) % len;
+                if (players[idx] && players[idx].connected) {
+                    return idx;
+                }
+            }
+            return -1;
+        }
+
+        // 有限モードで接続中の全プレイヤーが規定問数を終えたか判定
+        function checkAllFinished(data) {
+            if (data.questionsPerPlayer === 0) return false;
+            const connectedPlayers = data.players.filter(p => p.connected);
+            if (connectedPlayers.length === 0) return true;
+            return connectedPlayers.every(p => p.history.length >= data.questionsPerPlayer);
+        }
+
+        // ルーム作成（ホスト側）
+        function createBattleRoom(retryCount = 0) {
+            if (typeof Peer === 'undefined') {
+                showLobbyMsg('PeerJSの読み込みに失敗しました。インターネット接続を確認してください。');
+                return;
+            }
+            if (retryCount === 0) {
+                sound.playClick();
+                showLobbyMsg('ルームを作成しています...', true);
+            }
+            if (retryCount > 5) {
+                showLobbyMsg('ルームコードの生成に失敗しました。もう一度お試しください。');
+                els.btnCreateRoom.disabled = false;
+                return;
+            }
+
+            destroyPeer();
+            els.btnCreateRoom.disabled = true;
+
+            const code = String(Math.floor(1000 + Math.random() * 9000));
+            const peerId = PEER_PREFIX + code;
+
+            try {
+                const peer = new Peer(peerId, PEER_CONFIG);
+                battle.peer = peer;
+
+                peer.on('open', (id) => {
+                    showLobbyMsg('');
+                    els.btnCreateRoom.disabled = false;
+                    const inputName = els.battlePlayerName.value.trim();
+                    if (inputName) localStorage.setItem(STORAGE_NAME_KEY, inputName);
+                    const playerName = inputName || 'Player 1';
+
+                    battle.roomCode = code;
+                    battle.isHost = true;
+                    battle.myId = id;
+                    battle.lastActionId = 0;
+                    battle.lastTurnKey = '';
+                    battle.hasPlayedFinishSound = false;
+                    battle.lastQrUrl = '';
+
+                    battle.roomData = {
+                        roomCode: code,
+                        status: 'waiting', // 'waiting' | 'playing' | 'finished'
+                        phase: 'answering', // 'answering' | 'reveal'
+                        questionsPerPlayer: battle.questionsPerPlayer,
+                        currentQuestion: 1,
+                        currentTurnIndex: 0,
+                        correctAnswer: pickRandomAnswer(),
+                        lastAction: null,
+                        players: [
+                            {
+                                id: id,
+                                name: playerName,
+                                score: 0,
+                                history: [],
+                                connected: true,
+                                isHost: true
+                            }
+                        ],
+                        rematchCount: 0
+                    };
+
+                    els.waitingNameInput.value = playerName;
+                    renderBattleState(battle.roomData);
+                });
+
+                peer.on('connection', (conn) => {
+                    conn.on('open', () => {
+                        const data = battle.roomData;
+                        if (!data) {
+                            conn.close();
+                            return;
+                        }
+                        if (data.status !== 'waiting') {
+                            conn.send({ type: 'error', message: 'すでに対戦が開始されています。' });
+                            setTimeout(() => conn.close(), 200);
+                            return;
+                        }
+                        if (data.players.length >= MAX_PLAYERS) {
+                            conn.send({ type: 'error', message: `このルームは満員です（最大${MAX_PLAYERS}人）。` });
+                            setTimeout(() => conn.close(), 200);
+                            return;
+                        }
+                    });
+
+                    conn.on('data', (msg) => handleHostReceive(conn, msg));
+                    conn.on('close', () => handleGuestDisconnect(conn.peer));
+                    conn.on('error', () => handleGuestDisconnect(conn.peer));
+                });
+
+                peer.on('error', (err) => {
+                    if (err.type === 'unavailable-id') {
+                        createBattleRoom(retryCount + 1);
+                    } else {
+                        els.btnCreateRoom.disabled = false;
+                        leaveBattleRoom('接続サーバーとの通信に失敗しました。再度お試しください。');
+                    }
+                });
+            } catch (err) {
+                els.btnCreateRoom.disabled = false;
+                showLobbyMsg('ルームの作成に失敗しました。');
+            }
+        }
+
+        // ゲスト切断時の処理（ホスト側）
+        function handleGuestDisconnect(guestId) {
+            if (!battle.isHost || !battle.roomData) return;
+            battle.conns.delete(guestId);
+
+            const data = battle.roomData;
+            const idx = data.players.findIndex(p => p.id === guestId);
+            if (idx === -1) return;
+
+            if (data.status === 'waiting') {
+                data.players.splice(idx, 1);
+                syncStateFromHost();
+            } else if (data.status === 'playing') {
+                data.players[idx].connected = false;
+                const activePlayers = data.players.filter(p => p.connected);
+
+                if (activePlayers.length <= 1) {
+                    clearTimeout(battle.nextTurnTimer);
+                    data.status = 'finished';
+                    data.phase = 'answering';
+                    syncStateFromHost();
+                    return;
+                }
+
+                if (data.phase === 'answering' && data.currentTurnIndex === idx) {
+                    if (checkAllFinished(data)) {
+                        data.status = 'finished';
+                    } else {
+                        const nextIdx = findNextConnectedIndex(data.players, idx);
+                        if (nextIdx !== -1) {
+                            data.currentTurnIndex = nextIdx;
+                            data.correctAnswer = pickRandomAnswer();
+                        }
+                    }
+                }
+                syncStateFromHost();
+            } else if (data.status === 'finished') {
+                data.players[idx].connected = false;
+                syncStateFromHost();
+            }
+        }
+
+        // ルーム参加（ゲスト側）
+        function joinBattleRoom(overrideCode = null) {
+            if (typeof Peer === 'undefined') {
+                showLobbyMsg('PeerJSの読み込みに失敗しました。インターネット接続を確認してください。');
+                return;
+            }
+            const code = (overrideCode !== null ? String(overrideCode) : els.inputRoomCode.value).trim();
+            if (!/^\d{4}$/.test(code)) {
+                showLobbyMsg('4桁の数字ルームコードを入力してください。');
+                return;
+            }
+
+            els.inputRoomCode.value = code;
+            if (overrideCode === null) sound.playClick();
+            showLobbyMsg(`ルーム ${code} に接続しています...`, true);
+            destroyPeer();
+            els.btnJoinRoom.disabled = true;
+
+            try {
+                const peer = new Peer(PEER_CONFIG);
+                battle.peer = peer;
+
+                battle.connectTimeout = setTimeout(() => {
+                    els.btnJoinRoom.disabled = false;
+                    leaveBattleRoom('接続がタイムアウトしました。コードを確認して再試行してください。');
+                }, 10000);
+
+                peer.on('open', (myPeerId) => {
+                    const conn = peer.connect(PEER_PREFIX + code, { reliable: true });
+                    battle.hostConn = conn;
+
+                    conn.on('open', () => {
+                        clearTimeout(battle.connectTimeout);
+                        showLobbyMsg('');
+                        els.btnJoinRoom.disabled = false;
+
+                        battle.roomCode = code;
+                        battle.isHost = false;
+                        battle.myId = myPeerId;
+                        battle.lastActionId = 0;
+                        battle.lastTurnKey = '';
+                        battle.hasPlayedFinishSound = false;
+                        battle.lastQrUrl = '';
+
+                        const inputName = els.battlePlayerName.value.trim();
+                        if (inputName) localStorage.setItem(STORAGE_NAME_KEY, inputName);
+                        conn.send({ type: 'join', id: myPeerId, name: inputName });
+                    });
+
+                    conn.on('data', (msg) => {
+                        if (msg.type === 'state') {
+                            battle.roomData = msg.data;
+                            const me = msg.data.players.find(p => p.id === battle.myId);
+                            if (me && document.activeElement !== els.waitingNameInput) {
+                                els.waitingNameInput.value = me.name;
+                            }
+                            if (state.mode === 'battle') {
+                                renderBattleState(msg.data);
+                            }
+                        } else if (msg.type === 'error') {
+                            leaveBattleRoom(msg.message || '参加できませんでした。');
+                        }
+                    });
+
+                    conn.on('close', () => {
+                        if (battle.roomCode) {
+                            leaveBattleRoom('ホストとの接続が切断されました。');
+                        }
+                    });
+
+                    conn.on('error', () => {
+                        clearTimeout(battle.connectTimeout);
+                        els.btnJoinRoom.disabled = false;
+                        leaveBattleRoom('ルームへの接続に失敗しました。');
+                    });
+                });
+
+                peer.on('error', (err) => {
+                    clearTimeout(battle.connectTimeout);
+                    els.btnJoinRoom.disabled = false;
+                    if (err.type === 'peer-unavailable') {
+                        leaveBattleRoom('指定されたルームが見つかりません。コードを確認してください。');
+                    } else {
+                        leaveBattleRoom('接続エラーが発生しました。もう一度お試しください。');
+                    }
+                });
+            } catch (err) {
+                clearTimeout(battle.connectTimeout);
+                els.btnJoinRoom.disabled = false;
+                showLobbyMsg('ルームへの参加に失敗しました。');
+            }
+        }
+
+        // ホストがゲストからのメッセージを受信したときの処理
+        function handleHostReceive(conn, msg) {
+            if (!battle.isHost || !battle.roomData) return;
+            const data = battle.roomData;
+
+            if (msg.type === 'join') {
+                if (data.status !== 'waiting') {
+                    conn.send({ type: 'error', message: 'すでに対戦が開始されています。' });
+                    setTimeout(() => conn.close(), 200);
+                    return;
+                }
+                if (data.players.length >= MAX_PLAYERS) {
+                    conn.send({ type: 'error', message: `このルームは満員です（最大${MAX_PLAYERS}人）。` });
+                    setTimeout(() => conn.close(), 200);
+                    return;
+                }
+
+                const guestId = conn.peer;
+                battle.conns.set(guestId, conn);
+
+                if (!data.players.some(p => p.id === guestId)) {
+                    const defaultName = `Player ${data.players.length + 1}`;
+                    const cleanName = (msg.name || '').trim().slice(0, 12) || defaultName;
+                    data.players.push({
+                        id: guestId,
+                        name: cleanName,
+                        score: 0,
+                        history: [],
+                        connected: true,
+                        isHost: false
+                    });
+                }
+                syncStateFromHost();
+            } else if (msg.type === 'rename') {
+                const p = data.players.find(pl => pl.id === conn.peer);
+                if (p && typeof msg.name === 'string') {
+                    const clean = msg.name.trim().slice(0, 12);
+                    if (clean) {
+                        p.name = clean;
+                        syncStateFromHost();
+                    }
+                }
+            } else if (msg.type === 'answer') {
+                processAnswerOnHost(conn.peer, msg.selected);
+            } else if (msg.type === 'finish_infinite') {
+                finishInfiniteOnHost();
+            } else if (msg.type === 'rematch') {
+                rematchOnHost();
+            }
+        }
+
+        // ホストが対戦を開始する
+        function startBattleOnHost() {
+            if (!battle.isHost || !battle.roomData) return;
+            const data = battle.roomData;
+            if (data.players.filter(p => p.connected).length < 2) return;
+
+            sound.playClick();
+            data.status = 'playing';
+            data.phase = 'answering';
+            data.currentQuestion = 1;
+            data.currentTurnIndex = 0;
+            data.correctAnswer = pickRandomAnswer();
+            data.lastAction = null;
+            syncStateFromHost();
+        }
+
+        // ホスト側での回答判定＆ターン進行
+        function processAnswerOnHost(playerId, selectedIndex) {
+            const data = battle.roomData;
+            if (!data || data.status !== 'playing' || data.phase !== 'answering') return;
+            const currentPlayer = data.players[data.currentTurnIndex];
+            if (!currentPlayer || currentPlayer.id !== playerId) return;
+
+            const isCorrect = selectedIndex === data.correctAnswer;
+            currentPlayer.history.push(isCorrect);
+            if (isCorrect) currentPlayer.score += 1;
+
+            data.phase = 'reveal';
+            data.lastAction = {
+                playerId: currentPlayer.id,
+                playerName: currentPlayer.name,
+                selected: selectedIndex,
+                correctAnswer: data.correctAnswer,
+                isCorrect,
+                actionId: Date.now()
+            };
+
+            syncStateFromHost();
+
+            clearTimeout(battle.nextTurnTimer);
+            battle.nextTurnTimer = setTimeout(() => {
+                if (!battle.roomData || battle.roomData.status !== 'playing') return;
+                const cur = battle.roomData;
+                const activeCount = cur.players.filter(p => p.connected).length;
+
+                if (activeCount <= 1 || checkAllFinished(cur)) {
+                    cur.status = 'finished';
+                    cur.phase = 'answering';
+                } else {
+                    const nextIdx = findNextConnectedIndex(cur.players, cur.currentTurnIndex);
+                    if (nextIdx === -1) {
+                        cur.status = 'finished';
+                        cur.phase = 'answering';
+                    } else {
+                        cur.phase = 'answering';
+                        cur.currentQuestion += 1;
+                        cur.currentTurnIndex = nextIdx;
+                        cur.correctAnswer = pickRandomAnswer();
+                        cur.lastAction = null;
+                    }
+                }
+                syncStateFromHost();
+            }, 1600);
+        }
+
+        // 無限モードの途中終了
+        function finishInfiniteOnHost() {
+            if (!battle.roomData || battle.roomData.status !== 'playing') return;
+            clearTimeout(battle.nextTurnTimer);
+            battle.roomData.status = 'finished';
+            battle.roomData.phase = 'answering';
+            syncStateFromHost();
+        }
+
+        // 再戦処理（現在接続中のメンバーで再スタート）
+        function rematchOnHost() {
+            if (!battle.roomData) return;
+            clearTimeout(battle.nextTurnTimer);
+            const data = battle.roomData;
+            data.players = data.players.filter(p => p.connected);
+            data.players.forEach(p => {
+                p.score = 0;
+                p.history = [];
+            });
+
+            if (data.players.length < 2) {
+                data.status = 'waiting';
+                data.phase = 'answering';
+                syncStateFromHost();
+                return;
+            }
+
+            data.status = 'playing';
+            data.phase = 'answering';
+            data.currentQuestion = 1;
+            data.currentTurnIndex = 0;
+            data.correctAnswer = pickRandomAnswer();
+            data.lastAction = null;
+            data.rematchCount = (data.rematchCount || 0) + 1;
+            syncStateFromHost();
+        }
+
+        // 待機ルーム内でのプレイヤー名更新
+        function updateWaitingName() {
+            const newName = els.waitingNameInput.value.trim().slice(0, 12);
+            if (!newName || !battle.roomData) return;
+            sound.playClick();
+            localStorage.setItem(STORAGE_NAME_KEY, newName);
+            els.battlePlayerName.value = newName;
+
+            if (battle.isHost) {
+                const me = battle.roomData.players.find(p => p.id === battle.myId);
+                if (me) {
+                    me.name = newName;
+                    syncStateFromHost();
+                }
+            } else if (battle.hostConn && battle.hostConn.open) {
+                battle.hostConn.send({ type: 'rename', name: newName });
+            }
+        }
+
+        // 待機画面の描画
+        function renderBattleWaiting(data) {
+            showBattleScreen('waiting');
+            els.waitingRoomCode.textContent = data.roomCode;
+            renderWaitingQR(data.roomCode);
+
+            const qText = data.questionsPerPlayer === 0 ? '無限モード' : `各${data.questionsPerPlayer}問`;
+            els.waitingQcountBadge.textContent = qText;
+            els.waitingMemberCount.textContent = `参加メンバー (${data.players.length} / ${MAX_PLAYERS}人)`;
+
+            els.waitingMembersList.innerHTML = '';
+            data.players.forEach((p, idx) => {
+                const isMe = p.id === battle.myId;
+                const row = document.createElement('div');
+                row.className = 'flex items-center justify-between gap-2 px-3 py-2 rounded-xl bg-white/[0.05] border border-white/10';
+                row.innerHTML = `
+                    <div class="flex items-center gap-2 min-w-0">
+                        <span class="w-5 h-5 rounded-full bg-white/10 text-[10px] font-semibold text-white/80 flex items-center justify-center shrink-0">${idx + 1}</span>
+                        <span class="text-xs font-medium text-white/95 truncate"></span>
+                    </div>
+                    <div class="flex items-center gap-1 shrink-0">
+                        ${p.isHost ? '<span class="text-[9px] px-1.5 py-0.5 rounded-full bg-amber-400/20 text-amber-200 border border-amber-300/30">HOST</span>' : ''}
+                        ${isMe ? '<span class="text-[9px] px-1.5 py-0.5 rounded-full bg-cyan-400/20 text-cyan-200 border border-cyan-300/30">あなた</span>' : ''}
+                    </div>
+                `;
+                row.querySelector('span.truncate').textContent = p.name;
+                els.waitingMembersList.appendChild(row);
+            });
+
+            if (battle.isHost) {
+                els.btnStartBattle.classList.remove('hidden');
+                els.guestWaitingIndicator.classList.add('hidden');
+                const count = data.players.length;
+                if (count >= 2) {
+                    els.btnStartBattle.disabled = false;
+                    els.btnStartBattle.textContent = `${count}人で対戦を開始する`;
+                } else {
+                    els.btnStartBattle.disabled = true;
+                    els.btnStartBattle.textContent = 'あと1人以上必要です';
+                }
+            } else {
+                els.btnStartBattle.classList.add('hidden');
+                els.guestWaitingIndicator.classList.remove('hidden');
+            }
+        }
+
+        // 対戦画面の描画と演出同期
+        function renderBattleState(data) {
+            if (data.status === 'waiting') {
+                renderBattleWaiting(data);
+                return;
+            }
+
+            if (data.status === 'finished') {
+                renderBattleResult(data);
+                showBattleScreen('finished');
+                return;
+            }
+
+            battle.hasPlayedFinishSound = false;
+            showBattleScreen('playing');
+
+            const players = data.players || [];
+            const isInfinite = data.questionsPerPlayer === 0;
+            const currentPlayer = players[data.currentTurnIndex] || players[0];
+            const isMyTurn = currentPlayer && currentPlayer.id === battle.myId;
+
+            const isCompact = players.length >= 3;
+            els.battlePlayersGrid.className = players.length === 2
+                ? 'grid grid-cols-2 gap-2.5'
+                : 'grid grid-cols-2 sm:grid-cols-3 gap-2';
+            els.battlePlayersGrid.innerHTML = '';
+
+            players.forEach((p, idx) => {
+                const isTurn = idx === data.currentTurnIndex;
+                const isMe = p.id === battle.myId;
+                const card = document.createElement('div');
+                card.className = `liquid-glass-subtle rounded-2xl ${isCompact ? 'p-2.5' : 'p-3'} flex flex-col gap-1 transition-all duration-300 ${isTurn ? 'battle-card-active' : ''} ${!p.connected ? 'opacity-45' : ''}`;
+
+                card.innerHTML = `
+                    <div class="flex items-center justify-between gap-1">
+                        <span class="text-[11px] font-medium text-white/90 truncate player-name-el"></span>
+                        <div class="flex items-center gap-1 shrink-0">
+                            ${!p.connected ? '<span class="text-[8px] px-1.5 py-0.5 rounded-full bg-rose-500/25 text-rose-200 border border-rose-400/35">切断</span>' : ''}
+                            ${isTurn && p.connected ? '<span class="text-[8px] px-1.5 py-0.5 rounded-full bg-emerald-400/25 text-emerald-200 border border-emerald-300/40 font-semibold">TURN</span>' : ''}
+                            ${isMe ? '<span class="text-[8px] px-1.5 py-0.5 rounded-full bg-cyan-400/20 text-cyan-200 border border-cyan-300/30">あなた</span>' : ''}
+                        </div>
+                    </div>
+                    <div class="flex items-baseline justify-between">
+                        <span class="text-[9px] text-white/45 tracking-wider">SCORE</span>
+                        <span class="${isCompact ? 'text-lg' : 'text-2xl'} font-semibold text-white tabular-nums">${p.score}</span>
+                    </div>
+                    <div class="flex items-center gap-1 flex-wrap min-h-[6px] player-dots-el"></div>
+                `;
+                card.querySelector('.player-name-el').textContent = p.name;
+                renderMiniDots(card.querySelector('.player-dots-el'), p.history, 10);
+                els.battlePlayersGrid.appendChild(card);
+            });
+
+            if (isInfinite) {
+                els.battleProgress.textContent = `∞ 無限モード ・ ${data.currentQuestion} 問目`;
+                els.btnFinishInfinite.classList.remove('hidden');
+            } else {
+                const totalQ = players.filter(p => p.connected).length * data.questionsPerPlayer;
+                els.battleProgress.textContent = `合計 ${data.currentQuestion} / ${totalQ} 問目`;
+                els.btnFinishInfinite.classList.add('hidden');
+            }
+
+            if (data.phase === 'answering') {
+                const turnKey = `${data.rematchCount}-${data.currentQuestion}-${data.currentTurnIndex}`;
+                if (battle.lastTurnKey && battle.lastTurnKey !== turnKey) {
+                    sound.playTurnChange();
+                }
+                battle.lastTurnKey = turnKey;
+
+                if (isMyTurn) {
+                    els.battlePrompt.textContent = 'あなたのターン！直感で選んでください';
+                    els.battlePrompt.className = 'text-base sm:text-lg font-medium tracking-wide text-cyan-100 fade-slide-in';
+                    els.battleSubFeedback.textContent = '4つのうち1つが正解です';
+                    els.battleSubFeedback.className = 'text-xs text-white/55 mt-0.5 h-4';
+                } else {
+                    els.battlePrompt.textContent = `${currentPlayer ? currentPlayer.name : ''} のターン...`;
+                    els.battlePrompt.className = 'text-base sm:text-lg font-medium tracking-wide text-white/65';
+                    els.battleSubFeedback.textContent = '相手の回答を待っています';
+                    els.battleSubFeedback.className = 'text-xs text-white/45 mt-0.5 h-4';
+                }
+
+                els.battleChoiceBtns.forEach(btn => {
+                    btn.disabled = !isMyTurn;
+                    btn.classList.remove('is-correct', 'is-wrong', 'is-reveal-correct', 'is-dimmed');
+                    if (!isMyTurn) {
+                        btn.classList.add('is-dimmed');
+                    }
+                });
+            } else if (data.phase === 'reveal' && data.lastAction) {
+                const act = data.lastAction;
+
+                if (act.actionId !== battle.lastActionId) {
+                    battle.lastActionId = act.actionId;
+                    if (act.isCorrect) {
+                        sound.playCorrect();
+                    } else {
+                        sound.playWrong();
+                    }
+                }
+
+                if (act.isCorrect) {
+                    els.battlePrompt.textContent = `${act.playerName} が ${LABELS[act.selected]} で正解！`;
+                    els.battlePrompt.className = 'text-base sm:text-lg font-semibold tracking-wide text-emerald-300 drop-shadow-[0_0_12px_rgba(52,211,153,0.5)]';
+                    els.battleSubFeedback.textContent = '+1 ポイント獲得';
+                    els.battleSubFeedback.className = 'text-xs text-emerald-200/80 mt-0.5 h-4';
+                } else {
+                    els.battlePrompt.textContent = `${act.playerName} は ${LABELS[act.selected]} ではずれ`;
+                    els.battlePrompt.className = 'text-base sm:text-lg font-medium tracking-wide text-rose-300';
+                    els.battleSubFeedback.textContent = `正解は ${LABELS[act.correctAnswer]} でした`;
+                    els.battleSubFeedback.className = 'text-xs text-white/60 mt-0.5 h-4';
+                }
+
+                els.battleChoiceBtns.forEach((btn, idx) => {
+                    btn.disabled = true;
+                    btn.classList.remove('is-correct', 'is-wrong', 'is-reveal-correct', 'is-dimmed');
+                    if (idx === act.selected) {
+                        btn.classList.add(act.isCorrect ? 'is-correct' : 'is-wrong');
+                    } else if (idx === act.correctAnswer) {
+                        btn.classList.add('is-reveal-correct');
+                    } else {
+                        btn.classList.add('is-dimmed');
+                    }
+                });
+            }
+        }
+
+        // 対戦中に選択肢を選んだときの処理
+        function handleBattleSelect(selectedIndex) {
+            const data = battle.roomData;
+            if (!data || data.status !== 'playing' || data.phase !== 'answering') return;
+            const currentPlayer = data.players[data.currentTurnIndex];
+            if (!currentPlayer || currentPlayer.id !== battle.myId) return;
+
+            els.battleChoiceBtns.forEach(btn => btn.disabled = true);
+
+            if (battle.isHost) {
+                processAnswerOnHost(battle.myId, selectedIndex);
+            } else if (battle.hostConn && battle.hostConn.open) {
+                battle.hostConn.send({ type: 'answer', selected: selectedIndex });
+            }
+        }
+
+        // 無限モードの終了ボタン押下
+        function requestFinishInfinite() {
+            sound.playClick();
+            if (battle.isHost) {
+                finishInfiniteOnHost();
+            } else if (battle.hostConn && battle.hostConn.open) {
+                battle.hostConn.send({ type: 'finish_infinite' });
+            }
+        }
+
+        // 対戦リザルト画面の描画（2〜5人ランキング対応）
+        function renderBattleResult(data) {
+            const players = [...(data.players || [])];
+            players.sort((a, b) => b.score - a.score);
+
+            const ranked = [];
+            players.forEach((p, idx) => {
+                const rank = (idx > 0 && p.score === players[idx - 1].score)
+                    ? ranked[idx - 1].rank
+                    : idx + 1;
+                ranked.push({ ...p, rank });
+            });
+
+            const myEntry = ranked.find(p => p.id === battle.myId);
+            const myRank = myEntry ? myEntry.rank : 1;
+            const topCount = ranked.filter(p => p.rank === 1).length;
+
+            if (!battle.hasPlayedFinishSound) {
+                battle.hasPlayedFinishSound = true;
+                if (myRank === 1) {
+                    sound.playWin();
+                } else {
+                    sound.playWrong();
+                }
+            }
+
+            const ordinals = ['', '1ST', '2ND', '3RD', '4TH', '5TH'];
+            if (myRank === 1 && topCount > 1) {
+                els.battleResultTitle.textContent = '1ST (TIE)';
+                els.battleResultTitle.className = 'text-4xl sm:text-5xl font-bold tracking-wider bg-gradient-to-br from-white via-sky-200 to-indigo-300 bg-clip-text text-transparent';
+                els.battleResultSubtitle.textContent = '同率1位！互角の直感勝負でした！';
+            } else if (myRank === 1) {
+                els.battleResultTitle.textContent = '1ST PLACE!';
+                els.battleResultTitle.className = 'text-4xl sm:text-5xl font-bold tracking-wider bg-gradient-to-br from-amber-200 via-emerald-300 to-cyan-300 bg-clip-text text-transparent drop-shadow-[0_0_24px_rgba(52,211,153,0.45)]';
+                els.battleResultSubtitle.textContent = '見事な直感力で1位に輝きました！';
+            } else {
+                els.battleResultTitle.textContent = `${ordinals[myRank] || myRank + 'TH'} PLACE`;
+                els.battleResultTitle.className = 'text-4xl sm:text-5xl font-bold tracking-wider bg-gradient-to-br from-rose-200 via-rose-300 to-slate-400 bg-clip-text text-transparent';
+                els.battleResultSubtitle.textContent = '次は直感が冴えるはず…！';
+            }
+
+            els.battleRankingList.innerHTML = '';
+            const badgeStyles = {
+                1: 'bg-amber-400/25 text-amber-200 border-amber-300/50',
+                2: 'bg-slate-300/20 text-slate-200 border-slate-300/40',
+                3: 'bg-orange-400/20 text-orange-200 border-orange-300/40'
+            };
+
+            ranked.forEach(p => {
+                const isMe = p.id === battle.myId;
+                const total = p.history.length;
+                const rate = total > 0 ? `${((p.score / total) * 100).toFixed(1)}%` : '--.-%';
+                const bStyle = badgeStyles[p.rank] || 'bg-white/10 text-white/70 border-white/15';
+
+                const card = document.createElement('div');
+                card.className = `liquid-glass-subtle rounded-2xl p-3 flex items-center justify-between gap-3 ${isMe ? 'border-cyan-300/40 bg-cyan-500/[0.08]' : ''}`;
+                card.innerHTML = `
+                    <div class="flex items-center gap-2.5 min-w-0">
+                        <span class="w-7 h-7 rounded-full border text-xs font-bold flex items-center justify-center shrink-0 ${bStyle}">${p.rank}</span>
+                        <div class="flex flex-col min-w-0">
+                            <div class="flex items-center gap-1.5">
+                                <span class="text-xs sm:text-sm font-medium text-white truncate rank-name-el"></span>
+                                ${isMe ? '<span class="text-[9px] px-1.5 py-0.5 rounded-full bg-cyan-400/20 text-cyan-200 border border-cyan-300/30 shrink-0">あなた</span>' : ''}
+                            </div>
+                            <div class="flex items-center gap-1 flex-wrap mt-1 rank-dots-el"></div>
+                        </div>
+                    </div>
+                    <div class="flex flex-col items-end shrink-0">
+                        <span class="text-base sm:text-lg font-semibold text-white tabular-nums">${p.score} <span class="text-xs text-white/45 font-normal">/ ${total}</span></span>
+                        <span class="text-[11px] text-cyan-200/80 tabular-nums">${rate}</span>
+                    </div>
+                `;
+                card.querySelector('.rank-name-el').textContent = p.name;
+                renderMiniDots(card.querySelector('.rank-dots-el'), p.history, 12);
+                els.battleRankingList.appendChild(card);
+            });
+        }
+
+        // 同じメンバーでもう一度対戦
+        function rematchBattle() {
+            if (!battle.roomCode || !battle.roomData) return;
+            sound.playClick();
+            if (battle.isHost) {
+                rematchOnHost();
+            } else if (battle.hostConn && battle.hostConn.open) {
+                battle.hostConn.send({ type: 'rematch' });
+            }
+        }
+
+        // ルーム退出・ロビーへ戻る
+        function leaveBattleRoom(errorMsg = '') {
+            destroyPeer();
+            clearRoomQueryParam();
+            battle.roomCode = null;
+            battle.isHost = false;
+            battle.myId = null;
+            battle.roomData = null;
+            battle.lastActionId = 0;
+            battle.lastTurnKey = '';
+            battle.lastQrUrl = '';
+            els.inputRoomCode.value = '';
+            els.btnCreateRoom.disabled = false;
+            els.btnJoinRoom.disabled = false;
+            showLobbyMsg(errorMsg);
+            if (state.mode === 'battle') {
+                showBattleScreen('lobby');
+            }
+        }
+
+        // ==========================================
+        // イベントリスナー登録
+        // ==========================================
+        els.btnSound.addEventListener('click', () => {
+            sound.enabled = !sound.enabled;
+            els.iconSoundOn.classList.toggle('hidden', !sound.enabled);
+            els.iconSoundOff.classList.toggle('hidden', sound.enabled);
+            if (sound.enabled) sound.playClick();
+        });
+
+        els.btnReset.addEventListener('click', () => {
+            sound.playClick();
+            if (state.mode === 'battle') {
+                leaveBattleRoom();
+            } else {
+                resetSingleGame();
+            }
+        });
+
+        els.modeEndless.addEventListener('click', () => switchMode('endless'));
+        els.modeTest.addEventListener('click', () => switchMode('test'));
+        els.modeBattle.addEventListener('click', () => switchMode('battle'));
+
+        els.choiceBtns.forEach(btn => {
+            btn.addEventListener('click', (e) => {
+                e.stopPropagation();
+                handleSingleSelect(parseInt(btn.dataset.index, 10));
+            });
+        });
+
+        // フィードバック表示中にカードをタップで即座に次へ
+        els.playCard.addEventListener('click', () => {
+            if (state.isRevealing) {
+                proceedFromReveal();
+            }
+        });
+
+        els.btnRetry.addEventListener('click', () => {
+            sound.playClick();
+            resetSingleGame();
+        });
+
+        // マルチ対戦の問題数切替
+        const qcountBtns = [els.qcount5, els.qcount10, els.qcountInf];
+        qcountBtns.forEach(btn => {
+            btn.addEventListener('click', () => {
+                sound.playClick();
+                battle.questionsPerPlayer = parseInt(btn.dataset.qcount, 10);
+                qcountBtns.forEach(b => {
+                    const active = b === btn;
+                    b.className = active
+                        ? 'px-2.5 py-1 rounded-full text-[11px] font-medium bg-white/20 text-white transition-all whitespace-nowrap'
+                        : 'px-2.5 py-1 rounded-full text-[11px] font-medium text-white/55 hover:text-white/90 transition-all whitespace-nowrap';
+                });
+            });
+        });
+
+        els.battleChoiceBtns.forEach(btn => {
+            btn.addEventListener('click', () => {
+                handleBattleSelect(parseInt(btn.dataset.index, 10));
+            });
+        });
+
+        els.btnCreateRoom.addEventListener('click', () => createBattleRoom(0));
+        els.btnJoinRoom.addEventListener('click', () => joinBattleRoom());
+        els.btnCopyLink.addEventListener('click', copyShareLink);
+        els.btnCopyCode.addEventListener('click', copyRoomCode);
+        els.btnApplyLocalUrl.addEventListener('click', () => {
+            sound.playClick();
+            const val = els.inputLocalBaseUrl.value.trim();
+            localStorage.setItem(STORAGE_LOCAL_URL_KEY, val);
+            battle.lastQrUrl = '';
+            if (battle.roomCode) renderWaitingQR(battle.roomCode);
+        });
+        els.btnUpdateWaitingName.addEventListener('click', updateWaitingName);
+        els.btnStartBattle.addEventListener('click', startBattleOnHost);
+        els.btnCancelRoom.addEventListener('click', () => { sound.playClick(); leaveBattleRoom(); });
+        els.btnFinishInfinite.addEventListener('click', requestFinishInfinite);
+        els.btnLeaveBattle.addEventListener('click', () => { sound.playClick(); leaveBattleRoom(); });
+        els.btnBattleRematch.addEventListener('click', rematchBattle);
+        els.btnBattleLobby.addEventListener('click', () => { sound.playClick(); leaveBattleRoom(); });
+
+        // キーボード操作（1〜4 / A〜D / Enter / Space）
+        document.addEventListener('keydown', (e) => {
+            const tag = document.activeElement ? document.activeElement.tagName : '';
+            if (tag === 'INPUT' || tag === 'TEXTAREA') {
+                if (e.key === 'Enter') {
+                    if (document.activeElement === els.inputRoomCode) {
+                        joinBattleRoom();
+                    } else if (document.activeElement === els.waitingNameInput) {
+                        updateWaitingName();
+                    } else if (document.activeElement === els.inputLocalBaseUrl) {
+                        els.btnApplyLocalUrl.click();
+                    }
+                }
+                return;
+            }
+
+            const key = e.key.toLowerCase();
+            const keyMap = { '1': 0, '2': 1, '3': 2, '4': 3, 'a': 0, 'b': 1, 'c': 2, 'd': 3 };
+
+            if (state.mode === 'battle') {
+                if (key in keyMap) {
+                    handleBattleSelect(keyMap[key]);
+                }
+                return;
+            }
+
+            if (state.isRevealing && (e.key === 'Enter' || e.key === ' ')) {
+                e.preventDefault();
+                proceedFromReveal();
+                return;
+            }
+
+            if (key in keyMap) {
+                handleSingleSelect(keyMap[key]);
+            }
+        });
+
+        // 初期描画＆QRコードURLからの自動参加チェック
+        window.addEventListener('DOMContentLoaded', () => {
+            const savedName = localStorage.getItem(STORAGE_NAME_KEY);
+            if (savedName) {
+                els.battlePlayerName.value = savedName;
+            }
+
+            renderHistoryDots();
+            updateStats();
+            loadNextQuestion();
+
+            // URLに ?room=XXXX が含まれていれば自動でマルチ対戦へ切替＆参加
+            try {
+                const params = new URLSearchParams(window.location.search);
+                const roomParam = (params.get('room') || '').trim();
+                if (/^\d{4}$/.test(roomParam)) {
+                    switchMode('battle');
+                    joinBattleRoom(roomParam);
+                }
+            } catch (e) {}
+        });
+    </script>
+</body>
+</html>
